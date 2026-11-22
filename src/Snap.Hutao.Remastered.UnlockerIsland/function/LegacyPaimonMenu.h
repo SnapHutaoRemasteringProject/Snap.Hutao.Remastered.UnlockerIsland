@@ -34,6 +34,7 @@ private:
     static bool ShouldShowInBeyondOnly(MoleMole::PaimonEntryType type);
 
     static void PatchEntryConfigs(void* listPointer);
+    static void UnpatchEntryConfigs(void* listPointer);
     static void* ResolveUIEntryConfig();
     static void PatchEntryConfigsIfReady();
     static void ApplyPatches();

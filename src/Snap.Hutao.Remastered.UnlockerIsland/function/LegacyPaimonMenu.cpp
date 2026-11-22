@@ -39,10 +39,7 @@ bool LegacyPaimonMenu::IsEnabled()
 
 void LegacyPaimonMenu::HookSetupPaimonConfig(void* pThis)
 {
-    if (g_pEnv->LegacyPaimonMenu)
-    {
-        ApplyPatches();
-    }
+    ApplyPatches();
 
     if (originalSetupPaimonConfig != nullptr)
     {
@@ -91,21 +88,48 @@ void LegacyPaimonMenu::PatchEntryConfigs(void* listPointer)
         }
 
         const bool teyvatFixed = entry.teyvatList == MoleMole::PaimonTeyvatListType::Hidden;
-        const bool beyondFixed = entry.beyondList == MoleMole::PaimonBeyondListType::Sub;
 
-        if (teyvatFixed && beyondFixed)
+        if (teyvatFixed)
         {
             continue;
         }
 
         Logf("LegacyPaimonMenu: entryType=%d (%s), "
-            "teyvatList %d -> %d, beyondList %d -> %d",
+            "teyvatList %d -> %d",
             (int)entry.entryType, EntryTypeName(entry.entryType),
-            (int)entry.teyvatList, (int)MoleMole::PaimonTeyvatListType::UGCFold,
-            (int)entry.beyondList, (int)MoleMole::PaimonBeyondListType::Main);
+            (int)entry.teyvatList, (int)MoleMole::PaimonTeyvatListType::UGCFold);
 
         entry.teyvatList = MoleMole::PaimonTeyvatListType::UGCFold;
-        entry.beyondList = MoleMole::PaimonBeyondListType::Main;
+        list->Set(i, entry);
+    }
+}
+
+void LegacyPaimonMenu::UnpatchEntryConfigs(void* listPointer)
+{
+    auto* list = (Il2CppList<MoleMole::PaimonEntryConfig>*)listPointer;
+    const int count = list->Count();
+
+    for (int i = 0; i < count; ++i)
+    {
+        MoleMole::PaimonEntryConfig entry = list->Get(i);
+        if (!ShouldShowInBeyondOnly(entry.entryType))
+        {
+            continue;
+        }
+
+        const bool teyvatFixed = entry.teyvatList == MoleMole::PaimonTeyvatListType::Hidden;
+
+        if (!teyvatFixed)
+        {
+            continue;
+        }
+
+        Logf("LegacyPaimonMenu: entryType=%d (%s), "
+            "teyvatList %d -> %d",
+            (int)entry.entryType, EntryTypeName(entry.entryType),
+            (int)entry.teyvatList, (int)MoleMole::PaimonTeyvatListType::Main);
+
+        entry.teyvatList = MoleMole::PaimonTeyvatListType::Main;
         list->Set(i, entry);
     }
 }
@@ -120,7 +144,15 @@ void LegacyPaimonMenu::PatchEntryConfigsIfReady()
 {
     void* config = ResolveUIEntryConfig();
     void* listPointer = *(void**)((uint8_t*)config + g_pEnv->Offsets.UIEntryConfigEntryConfigs);
-    PatchEntryConfigs(listPointer);
+
+    if (g_pEnv->LegacyPaimonMenu)
+    {
+		PatchEntryConfigs(listPointer);
+	}
+	else
+	{
+		UnpatchEntryConfigs(listPointer);
+    }
 }
 
 void LegacyPaimonMenu::ApplyPatches()

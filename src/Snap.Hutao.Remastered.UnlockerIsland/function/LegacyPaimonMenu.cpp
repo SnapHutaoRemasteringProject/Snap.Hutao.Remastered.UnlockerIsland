@@ -87,13 +87,6 @@ void LegacyPaimonMenu::PatchEntryConfigs(void* listPointer)
             continue;
         }
 
-        const bool teyvatFixed = entry.teyvatList == MoleMole::PaimonTeyvatListType::Hidden;
-
-        if (teyvatFixed)
-        {
-            continue;
-        }
-
         Logf("LegacyPaimonMenu: entryType=%d (%s), "
             "teyvatList %d -> %d",
             (int)entry.entryType, EntryTypeName(entry.entryType),
@@ -113,13 +106,6 @@ void LegacyPaimonMenu::UnpatchEntryConfigs(void* listPointer)
     {
         MoleMole::PaimonEntryConfig entry = list->Get(i);
         if (!ShouldShowInBeyondOnly(entry.entryType))
-        {
-            continue;
-        }
-
-        const bool teyvatFixed = entry.teyvatList == MoleMole::PaimonTeyvatListType::Hidden;
-
-        if (!teyvatFixed)
         {
             continue;
         }

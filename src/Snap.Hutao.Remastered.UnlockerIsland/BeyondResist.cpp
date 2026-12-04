@@ -1,4 +1,4 @@
-#include "BeyondResist.h"
+﻿#include "BeyondResist.h"
 #include "Logger.h"
 #include "Constants.h"
 

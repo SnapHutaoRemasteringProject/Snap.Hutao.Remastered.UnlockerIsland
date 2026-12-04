@@ -1,11 +1,13 @@
-#include "GamepadHotSwitchFunc.h"
+﻿#include "GamepadHotSwitchFunc.h"
 #include "../framework.h"
 #include "../dllmain.h"
 #include "../GamepadHotSwitch.h"
 #include "../Logger.h"
 #include "../hook/HookWndProc.h"
+#include "../utils/Scanner.h"
 #include "../utils/UnityUtils.h"
 #include "HooksShared.h"
+#include <format>
 
 void GamepadHotSwitchFunc::Initialize()
 {
@@ -41,66 +43,38 @@ void GamepadHotSwitchFunc::Initialize()
 			getActive = GetFunctionAddress(g_pEnv->Offsets.IsObjectActive);
 		}
 	}
+
+    LPVOID addr = (LPVOID)GetFunctionAddress(g_pEnv->IsOversea ? 0x12808200 : 0x127E9180);// 7.2.0
+    if (!memcmp(addr, "\x31\xC0\xC3\x66\x66\x66\x66\x2E\x0F\x1F\x84\x00\x00\x00\x00\x00", 16))
+    {
+        this->patch = new Patch(addr, "\xB0\x01", 2);
+        Log(std::format("[GamepadHotSwitch] Patch at {:p}", addr));
+    }
+    else if (switchInputDeviceToKeyboardMouse && switchInputDeviceToJoypad)
+    {
+        GamepadHotSwitch::GetInstance().Initialize();
+    }
+    else
+    {
+        Log("[GamepadHotSwitch] Disabled.");
+    }
 }
 
 void GamepadHotSwitchFunc::OnUpdate()
 {
-	GamepadHotSwitch& hotSwitch = GamepadHotSwitch::GetInstance();
-	if (findString && findGameObject && getActive)
+    bool enabled = g_pEnv->GamepadHotSwitch;
+    this->m_enabled = enabled;
+	if (this->patch)
 	{
-		// Execute logic only every 1000ms to reduce performance impact
-		ULONGLONG now = GetTickCount64();
-		if (now - m_lastExecuteTime < THROTTLE_MS)
-		{
-			goto postChatCheck;
-		}
-		m_lastExecuteTime = now;
-
-		void* chatObj = FindGameObject(CHAT_DIALOG_PATH);
-		if (chatObj)
-		{
-			typedef bool (*GetActiveFn)(void*);
-			if (((GetActiveFn)getActive)(chatObj))
-			{
-				Log("[GamepadHotSwitch] Input page active, ignoring key");
-				hotSwitch.SetIsInChatPage(true);
-				goto postChatCheck;
-			}
-
-			hotSwitch.SetIsInChatPage(false);
-		}
-
-		hotSwitch.SetIsInChatPage(false);
+        this->patch->SetIsPatched(enabled);
 	}
-postChatCheck:
-	if (!gamepadHotSwitchInitialized && g_pEnv->GamepadHotSwitch)
-	{
-		gamepadHotSwitchInitialized = true;
-
-		if (!hotSwitch.Initialize())
-		{
-			Log("[GamepadHotSwitch] Failed to initialize");
-			return;
-		}
-
-		hotSwitch.SetEnabled(true);
-
-		Log("[GamepadHotSwitch] Initialized and enabled");
-	}
-	else if (gamepadHotSwitchInitialized && !g_pEnv->GamepadHotSwitch)
-	{
-		hotSwitch.SetEnabled(false);
-		gamepadHotSwitchInitialized = false;
-		Log("[GamepadHotSwitch] Disabled");
-	}
-
-	if (gamepadHotSwitchInitialized)
-	{
-		hotSwitch.SetEnabled(g_pEnv->GamepadHotSwitch);
-	}
+    else if (GamepadHotSwitch::GetInstance().IsInitialized())
+    {
+        GamepadHotSwitch::GetInstance().SetEnabled(enabled);
+    }
 }
 
 bool GamepadHotSwitchFunc::IsEnabled()
 {
-	return g_pEnv->GamepadHotSwitch != FALSE;
+	return this->m_enabled != g_pEnv->GamepadHotSwitch;
 }

@@ -1,10 +1,7 @@
 #include "GamepadHotSwitch.h"
 #include "hook/HookWndProc.h"
-#include "Constants.h"
-#include "utils/UnityUtils.h"
-#include "function/HooksShared.h"
 #include "Logger.h"
-#include <chrono>
+#include <format>
 
 GamepadHotSwitch::GamepadHotSwitch()
 {
@@ -21,9 +18,14 @@ GamepadHotSwitch& GamepadHotSwitch::GetInstance()
     return instance;
 }
 
+bool GamepadHotSwitch::IsInitialized() const
+{
+    return m_hThread != nullptr;
+}
+
 bool GamepadHotSwitch::Initialize()
 {
-    if (m_hThread)
+    if (IsInitialized())
     {
         Log("[GamepadHotSwitch] Already initialized");
         return true;
@@ -42,12 +44,12 @@ bool GamepadHotSwitch::Initialize()
 
     if (!m_hThread)
     {
-        if (m_hXInput)
-        {
-            FreeLibrary(m_hXInput);
-            m_hXInput = nullptr;
-        }
-        Log("[GamepadHotSwitch] Failed to create thread");
+        Log(std::format("[GamepadHotSwitch] Failed to create thread {:x}", GetLastError()));
+
+        FreeLibrary(m_hXInput);
+        m_hXInput = nullptr;
+        m_XInputGetKeystroke = nullptr;
+
         return false;
     }
 
@@ -57,56 +59,24 @@ bool GamepadHotSwitch::Initialize()
 
 void GamepadHotSwitch::Shutdown()
 {
+    if (!IsInitialized())
+        return;
+
     m_isExiting = true;
     m_enabled = false;
 
-	if (m_hThread)
-	{
-		WaitForSingleObject(m_hThread, 100);
+    WaitForSingleObject(m_hThread, 100);
+    CloseHandle(m_hThread);
+    m_hThread = nullptr;
 
-		CloseHandle(m_hThread);
-		m_hThread = nullptr;
-	}
+    // XInput is intentionally not unloaded.
 
-    if (m_hXInput)
-    {
-        FreeLibrary(m_hXInput);
-        m_hXInput = nullptr;
-        m_XInputGetKeystroke = nullptr;
-    }
-    
-    Log("[GamepadHotSwitch] Shutdown");
+    // Do not log: g_pEnv is already unmapped (DLL_PROCESS_DETACH).
 }
 
 void GamepadHotSwitch::SetEnabled(bool enabled)
 {
-    if (enabled == m_enabled)
-        return;
-
     m_enabled = enabled;
-
-    if (enabled)
-    {
-        if (!m_hThread)
-        {
-            Initialize();
-        }
-        Log("[GamepadHotSwitch] Enabled");
-    }
-    else
-    {
-        Log("[GamepadHotSwitch] Disabled");
-    }
-}
-
-void GamepadHotSwitch::SetIsInChatPage(bool inChat)
-{
-	isInChatPage = inChat;
-}
-
-bool GamepadHotSwitch::IsEnabled() const
-{
-    return m_enabled;
 }
 
 void GamepadHotSwitch::ProcessWindowMessage(UINT msg, WPARAM wParam, LPARAM lParam)
@@ -136,14 +106,6 @@ void GamepadHotSwitch::ProcessWindowMessage(UINT msg, WPARAM wParam, LPARAM lPar
                 m_mouseActivity = true;
         }
         break;
-
-    case WM_KEYDOWN:
-		if (isInChatPage)
-            break;
-        if (currentTime > m_pauseUntilTime)
-            m_keyboardActivity = true;
-        break;
-
     case WM_LBUTTONDOWN:
     case WM_RBUTTONDOWN:
     case WM_MBUTTONDOWN:
@@ -158,38 +120,33 @@ void GamepadHotSwitch::ProcessWindowMessage(UINT msg, WPARAM wParam, LPARAM lPar
 
 bool GamepadHotSwitch::InitializeXInput()
 {
-    const char* dlls[] =
+    static constexpr const char* dlls[] =
     {
-        "XInputUap.dll",
-        "XInput1_4.dll",
-        "XInput1_3.dll",
+        "XInputUap.dll", "XInput1_4.dll", "XInput1_3.dll",
     };
-    for (int i = 0; i < std::size(dlls); ++i)
+
+    for (const char* name : dlls)
     {
-        m_hXInput = LoadLibraryA(dlls[i]);
-        if (m_hXInput)
+        HMODULE h = LoadLibraryA(name);
+        if (!h)
+            continue;
+
+        auto fn = reinterpret_cast<decltype(m_XInputGetKeystroke)>(
+            GetProcAddress(h, "XInputGetKeystroke"));
+
+        if (fn)
         {
-            Log(std::format("[GamepadHotSwitch] XInput library {} loaded", dlls[i]));
-            break;
+            m_hXInput = h;
+            m_XInputGetKeystroke = fn;
+            Log(std::format("[GamepadHotSwitch] XInput library {} loaded", name));
+            return true;
         }
-    }
-    if (!m_hXInput)
-    {
-        Log("[GamepadHotSwitch] Failed to load XInput library");
-        return false;
+
+        FreeLibrary(h);
     }
 
-    m_XInputGetKeystroke = (DWORD(WINAPI*)(DWORD, DWORD, PXINPUT_KEYSTROKE))GetProcAddress(m_hXInput, "XInputGetKeystroke");
-    if (!m_XInputGetKeystroke)
-    {
-        FreeLibrary(m_hXInput);
-        m_hXInput = nullptr;
-        Log("[GamepadHotSwitch] Failed to get XInputGetKeystroke function");
-        return false;
-    }
-
-    Log("[GamepadHotSwitch] XInput initialized");
-    return true;
+    Log("[GamepadHotSwitch] Failed to load XInput library");
+    return false;
 }
 
 bool GamepadHotSwitch::IsXInputControllerActive() const
@@ -198,22 +155,9 @@ bool GamepadHotSwitch::IsXInputControllerActive() const
         return false;
 
     XINPUT_KEYSTROKE keystroke{};
-    m_XInputGetKeystroke(XUSER_INDEX_ANY, 0, &keystroke);
-    if (keystroke.VirtualKey != 0)
+    if (m_XInputGetKeystroke(XUSER_INDEX_ANY, 0, &keystroke) == ERROR_SUCCESS)
     {
-        //Log(std::format("[GamepadHotSwitch] XInput VirtualKey:{:x} Flags:{} UserIndex:{}", keystroke.VirtualKey, keystroke.Flags, keystroke.UserIndex));
-        return true;
-    }
-    
-    return false;
-}
-
-bool GamepadHotSwitch::IsKeyboardActive()
-{
-    if (m_keyboardActivity)
-    {
-        m_keyboardActivity = false;
-        return true;
+        return keystroke.VirtualKey != 0;
     }
     return false;
 }
@@ -246,32 +190,23 @@ void GamepadHotSwitch::SendSwitchMessage(bool toGamepad)
 
 void GamepadHotSwitch::MainThread()
 {
-    if (m_isExiting)
-        return;
-
-    Log("[GamepadHotSwitch] Main thread started");
-
     while (!m_isExiting)
     {
+        Sleep(50);
         ULONGLONG currentTime = GetTickCount64();
         if (!m_enabled || currentTime <= m_pauseUntilTime)
         {
-            Sleep(2000);
             continue;
         }
 
         if (IsXInputControllerActive())
             m_lastGamepadActivityTime = currentTime;
-        if (IsKeyboardActive() || IsMouseActive())
+        if (IsMouseActive())
             m_lastKeyboardMouseActivityTime = currentTime;
 
         if (m_lastGamepadActivityTime > m_lastKeyboardMouseActivityTime + SWITCH_DELAY_MS)
             SendSwitchMessage(true);
         else if (m_lastKeyboardMouseActivityTime > m_lastGamepadActivityTime + SWITCH_DELAY_MS)
             SendSwitchMessage(false);
-
-        Sleep(50);
     }
-
-    Log("[GamepadHotSwitch] Main thread exiting");
 }

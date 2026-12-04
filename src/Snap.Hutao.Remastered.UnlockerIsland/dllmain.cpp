@@ -1,5 +1,6 @@
 ﻿#include "dllmain.h"
 #include "hook/Hooks.h"
+#include "hook/HookWndProc.h"
 #include "GamepadHotSwitch.h"
 #include <cstdio>
 #include <iostream>
@@ -41,6 +42,7 @@ BOOL APIENTRY DllMain(HMODULE hModule,
 		case DLL_PROCESS_DETACH:
 			MH_DisableHook(MH_ALL_HOOKS);
 			MH_Uninitialize();
+			RemoveWindowSubclass();
 
 			if (g_pEnv)
 			{

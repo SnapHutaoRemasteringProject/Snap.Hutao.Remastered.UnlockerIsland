@@ -12,4 +12,7 @@ public:
     bool IsEnabled() override;
     void SetEnabled(bool enabled) override { (void)enabled; }
     FunctionType GetFunctionType() override { return FunctionType::TOUCH_MODE; }
+
+private:
+    BOOL enabled = false;
 };

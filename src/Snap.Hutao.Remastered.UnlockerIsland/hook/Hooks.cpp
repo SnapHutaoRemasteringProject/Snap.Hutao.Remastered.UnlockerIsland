@@ -69,8 +69,6 @@ LPVOID inLevelClockPageCloseButtonClicked = nullptr;
 
 // State flags
 bool gameUpdateInit = false;
-bool touchScreenInit = false;
-bool gamepadHotSwitchInitialized = false;
 bool isResistedLastFrame = false;
 
 // Craft menu request flag

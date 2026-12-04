@@ -1,4 +1,4 @@
-#include "EnableSetFps.h"
+﻿#include "EnableSetFps.h"
 #include "../framework.h"
 #include "../dllmain.h"
 #include "../BeyondResist.h"

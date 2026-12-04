@@ -4,7 +4,7 @@
 #include "../Logger.h"
 #include "HooksShared.h"
 
-typedef void(*SwitchInputDeviceToTouchScreenFn)(void*);
+typedef void(*SwitchInputDeviceFn)(void*);
 
 void TouchMode::Initialize()
 {
@@ -12,14 +12,18 @@ void TouchMode::Initialize()
     {
         switchInputDeviceToTouchScreen = GetFunctionAddress(g_pEnv->Offsets.TouchInput);
     }
+    if (g_pEnv->Offsets.KeyboardMouseInput)
+    {
+        switchInputDeviceToKeyboardMouse = GetFunctionAddress(g_pEnv->Offsets.KeyboardMouseInput);
+    }
 }
 
 void TouchMode::OnUpdate()
 {
-    if (gameUpdateInit && !touchScreenInit && g_pEnv->TouchMode && switchInputDeviceToTouchScreen)
+    this->enabled = g_pEnv->TouchMode;
+    auto switchInput = (SwitchInputDeviceFn)(this->enabled ? switchInputDeviceToTouchScreen : switchInputDeviceToKeyboardMouse);
+    if (switchInput)
     {
-        touchScreenInit = true;
-        SwitchInputDeviceToTouchScreenFn switchInput = (SwitchInputDeviceToTouchScreenFn)switchInputDeviceToTouchScreen;
         __try
         {
             switchInput(nullptr);
@@ -33,5 +37,5 @@ void TouchMode::OnUpdate()
 
 bool TouchMode::IsEnabled()
 {
-    return g_pEnv->TouchMode != FALSE;
+    return this->enabled != g_pEnv->TouchMode;
 }

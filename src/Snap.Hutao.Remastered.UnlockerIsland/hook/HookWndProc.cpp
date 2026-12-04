@@ -33,10 +33,7 @@ LRESULT CALLBACK WindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
     case WM_XBUTTONUP:
     case WM_MOUSEWHEEL:
     case WM_MOUSEHWHEEL:
-        if (GamepadHotSwitch::GetInstance().IsEnabled())
-        {
-            GamepadHotSwitch::GetInstance().ProcessWindowMessage(uMsg, wParam, lParam);
-        }
+        GamepadHotSwitch::GetInstance().ProcessWindowMessage(uMsg, wParam, lParam);
         break;
 
 

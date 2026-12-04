@@ -2,6 +2,7 @@
 
 #include "IFunction.h"
 #include "FunctionType.h"
+#include "../utils/Patch.h"
 
 class GamepadHotSwitchFunc : public IFunction
 {
@@ -14,6 +15,6 @@ public:
 	FunctionType GetFunctionType() override { return FunctionType::GAMEPAD_HOT_SWITCH; }
 
 private:
-	ULONGLONG m_lastExecuteTime = 0;
-	static constexpr ULONGLONG THROTTLE_MS = 1000;
+	BOOL m_enabled = false;
+	Patch* patch = nullptr;
 };

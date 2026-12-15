@@ -5,9 +5,7 @@
 #include "HooksShared.h"
 
 typedef bool(*CheckCanEnterFn)();
-typedef void(*OpenTeamFn)();
-typedef void(*OpenTeamPageAccordinglyFn)(bool);
-
+typedef void(*OpenTeamFn)(bool, uint32_t, void*, const void*);
 void RemoveTeamProgress::Initialize()
 {
     if (g_pEnv->Offsets.CheckEnter)
@@ -40,25 +38,22 @@ bool RemoveTeamProgress::IsEnabled()
     return g_pEnv->RemoveTeamProgress != FALSE;
 }
 
-void RemoveTeamProgress::HookOpenTeam()
+void RemoveTeamProgress::HookOpenTeam(bool showExitDialog, uint32_t tutorialId, void* callback, const void* method)
 {
     if (g_pEnv->RemoveTeamProgress && checkCanEnter && !CheckResistInBeyd())
     {
         CheckCanEnterFn checkCanEnterFunc = (CheckCanEnterFn)checkCanEnter;
         if (checkCanEnterFunc())
         {
-            if (openTeamPageAccordingly)
-            {
-                OpenTeamPageAccordinglyFn openTeamPageFunc = (OpenTeamPageAccordinglyFn)openTeamPageAccordingly;
-                openTeamPageFunc(false);
-                return;
-            }
+            if (originalOpenTeam)
+                ((OpenTeamFn)originalOpenTeam)(false, tutorialId, callback, method);
+            return;
         }
     }
 
     if (originalOpenTeam)
     {
         OpenTeamFn original = (OpenTeamFn)originalOpenTeam;
-        original();
+        original(showExitDialog, tutorialId, callback, method);
     }
 }

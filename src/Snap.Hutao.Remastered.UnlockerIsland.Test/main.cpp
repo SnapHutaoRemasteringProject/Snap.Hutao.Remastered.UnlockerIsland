@@ -49,6 +49,8 @@ constexpr auto TargetDllName = L"Snap.Hutao.Remastered.UnlockerIsland.dll";
 static std::wstring FindGameExecutable()
 {
     const std::vector<std::wstring> candidates = {
+        L"C:\\Program Files\\Genshin Impact\\Genshin Impact Game\\YuanShen.exe",
+        L"C:\\Program Files\\Genshin Impact\\Genshin Impact Game\\GenshinImpact.exe",
         L"D:\\Genshin Impact Game\\YuanShen.exe",
         L"D:\\Genshin Impact Game\\GenshinImpact.exe",
     };

@@ -27,6 +27,7 @@
 #include "../BeyondResist.h"
 #include "../utils/Task.h"
 #include "../utils/Scanner.h"
+#include "../utils/UnityUtils.h"
 #include "../Logger.h"
 #include "../hook/HookWndProc.h"
 
@@ -116,7 +117,7 @@ LPVOID originalSetupPaimonConfig = nullptr;
 // ===================================================================
 static std::vector<IFunction*> g_functions;
 
-typedef int (*SetFovFn)(void*, float);
+typedef void (*SetFovFn)(void*, float);
 typedef void (*UpdateFn)(void*);
 typedef void (*SetUidFn)(void*, uint32_t);
 typedef void (*SetWaterMaskUIDFn)(void*, Il2CppString*, bool);
@@ -139,16 +140,21 @@ static void DispatchUpdate()
 
 DWORD ScanPlayerDiveMosaic()
 {
-	void* caller = Scanner::Scan(PlayerDiveMosaicPattern);
+    void* caller = Scanner::Scan(PlayerDiveMosaicPattern, PlayerDiveMosaicPatternOversea);
 	void* displayEffect = Scanner::Scan(DisplayEffectPattern);
 
 	if (!caller || !displayEffect)
 		return 0;
 
-	int window = 0x800;
+	DWORD64 imageBase = 0;
+	const RUNTIME_FUNCTION* function = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(caller), &imageBase, nullptr);
+	if (!function || imageBase + function->BeginAddress != reinterpret_cast<DWORD64>(caller))
+		return 0;
+
+	const size_t length = function->EndAddress - function->BeginAddress;
 	void* lastCall = nullptr;
 
-	for (int i = 0; i < window - 4; ++i)
+	for (size_t i = 0; i + 5 <= length; ++i)
 	{
 		uint8_t* currentByte = (uint8_t*)caller + i;
 
@@ -170,36 +176,24 @@ DWORD ScanPlayerDiveMosaic()
 	return 0;
 }
 
-// ===================================================================
-// Resin 列表的字段偏移
-//
-// SetupResinList 里对树脂列表的访问总是编译成
-//     48 8B <modrm=10xxx011> <disp32>    ; mov reg,[rbx+disp32]
-//     48 85 C9                            ; test rcx,rcx
-//     0F 84 <rel32>                       ; je
-// 取第一条这样的指令的 disp32。7.2 国服 = 0x228、国际服 = 0x230。
-// 找不到返回 0（调用方据此禁用树脂过滤，而不是拿垃圾偏移去解引用）。
-// ===================================================================
+// The list rebuild method clears and fills the managed list. Read the field
+// displacement from its first null-checked list load.
 static DWORD FindResinListFieldOffset(LPVOID function)
 {
-    if (function == nullptr)
-    {
+    if (!function)
         return 0;
-    }
 
-    const auto* code = (const uint8_t*)function;
-
+    const uint8_t* code = static_cast<const uint8_t*>(function);
     __try
     {
-        for (int i = 0; i + 11 <= 0x60; ++i)
+        for (int i = 0; i + 12 <= 0x60; ++i)
         {
-            // mov r64, [rbx+disp32]：REX.W + 8B + modrm(mod=10, rm=011)
-            // 紧跟着是 test rcx,rcx 和 je（0F 84 rel32 或 74 rel8 都认）
-            if (code[i] == 0x48 && code[i + 1] == 0x8B && (code[i + 2] & 0xC7) == 0x83 &&
+            if (code[i] == 0x48 && code[i + 1] == 0x8B &&
+                code[i + 2] == 0x8E &&
                 code[i + 7] == 0x48 && code[i + 8] == 0x85 && code[i + 9] == 0xC9 &&
-                (code[i + 10] == 0x0F || code[i + 10] == 0x74))
+                (code[i + 10] == 0x74 || (code[i + 10] == 0x0F && code[i + 11] == 0x84)))
             {
-                DWORD displacement = 0;
+                DWORD displacement;
                 memcpy(&displacement, code + i + 3, sizeof(displacement));
                 return displacement;
             }
@@ -209,55 +203,33 @@ static DWORD FindResinListFieldOffset(LPVOID function)
     {
         return 0;
     }
-
     return 0;
 }
 
-// ===================================================================
-// 对话冷却门（FastSkipTalk 要 NOP 的那条指令）
-//
-// 函数里是
-//     0F 2E <modrm 10xxx???> <disp32>   ; ucomiss xmm0,[reg+disp32]  当前时间 vs 冷却时间戳
-//     0F 86 <rel32>                     ; jbe  -> 冷却没到就直接返回
-// 把那条 jbe 换成 6 个 0x90，等效于"冷却永远已过"。
-//
-// 这条 jbe 在 7.0 国服 = 0x09123FBE、7.1 国服 = 0x0D43F38E、7.2 国服 = 0x10C5E7A7、
-// 7.2 国际服 = 0x10C761D0 —— 相对函数入口的偏移从 0x37E 漂到 0x3A7 / 0x3B0，
-// 所以不能再写死 +0x37E，改成按指令形状在函数体里找。
-// ===================================================================
+// The comparison is followed by a short or near conditional branch depending on
+// the compiler's block layout. Return the branch itself for the patch.
 static void* FindDialogueCooldownJump(void* function)
 {
-    if (function == nullptr)
-    {
+    if (!function)
         return nullptr;
-    }
 
-    const auto* code = (const uint8_t*)function;
-
+    const uint8_t* code = static_cast<const uint8_t*>(function);
     __try
     {
-        for (int i = 0; i + 9 <= 0x600; ++i)
+        for (int i = 0; i + 9 <= 0x60; ++i)
         {
-            if (code[i] != 0x0F || code[i + 1] != 0x2E)
-            {
-                continue;                          // ucomiss
-            }
-            if ((code[i + 2] & 0xC0) != 0x80)
-            {
-                continue;                          // 只认 [reg+disp32]
-            }
-            if (code[i + 7] != 0x0F || code[i + 8] != 0x86)
-            {
-                continue;                          // jbe rel32
-            }
-            return const_cast<uint8_t*>(code + i + 7);
+            if (code[i] != 0x0F || code[i + 1] != 0x2E || (code[i + 2] & 0xC0) != 0x80)
+                continue;
+
+            if (code[i + 7] == 0x76 ||
+                (code[i + 7] == 0x0F && code[i + 8] == 0x86))
+                return const_cast<uint8_t*>(code + i + 7);
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
     {
         return nullptr;
     }
-
     return nullptr;
 }
 
@@ -273,34 +245,51 @@ static void ResolveOffsetsFromPatterns(HookFunctionOffsets& offsets)
 	ZeroMemory(&offsets, sizeof(offsets));
     // ---- Direct-address patterns (scan result IS the function) ----
 
-    auto ScanDirect = [&](const std::string& pattern, DWORD& out)
+    auto ScanDirect = [&](const std::string& pattern, DWORD& out, const std::string& overseaPattern = std::string())
     {
         if (pattern.empty()) return;
-        if (auto* addr = Scanner::Scan(pattern))
+        if (auto* addr = overseaPattern.empty() ? Scanner::Scan(pattern) : Scanner::Scan(pattern, overseaPattern))
             out = (DWORD)GetVirtualAddress((INT64)addr);
     };
 
     ScanDirect(SetFovPattern,                        offsets.SetFov);
-    ScanDirect(SwitchInputDeviceToTouchScreenPattern, offsets.TouchInput);
-    ScanDirect(SwitchInputDeviceToJoypadPattern,      offsets.JoypadInput);
-    ScanDirect(SwitchInputDeviceToKeyboardPattern,    offsets.KeyboardMouseInput);
-    ScanDirect(SetupQuestBannerPattern,                offsets.QuestBanner);
+    auto scanInputSwitch = [](const std::string& pattern, const std::string& overseaPattern, int callOffset, DWORD& result)
+    {
+        auto* site = overseaPattern.empty() ? Scanner::Scan(pattern) : Scanner::Scan(pattern, overseaPattern);
+        if (site)
+        {
+            auto* code = static_cast<uint8_t*>(site);
+            auto* fields = Scanner::ResolveRelative(site, 3, 7);
+            auto* target = Scanner::ResolveRelative(code + callOffset);
+            if (fields && target)
+            {
+                SetInputDeviceContext(fields, Scanner::ReadFieldOffset(site, 10));
+                result = (DWORD)GetVirtualAddress((INT64)target);
+            }
+        }
+    };
+    scanInputSwitch(SwitchInputDeviceToTouchScreenPattern, SwitchInputDeviceToTouchScreenPatternOversea, 28, offsets.TouchInput);
+    scanInputSwitch(SwitchInputDeviceToKeyboardPattern, SwitchInputDeviceToKeyboardPatternOversea, 31, offsets.KeyboardMouseInput);
+    scanInputSwitch(SwitchInputDeviceToJoypadPattern, SwitchInputDeviceToJoypadPatternOversea, 31, offsets.JoypadInput);
+    ScanDirect(SetupQuestBannerPattern,                offsets.QuestBanner, SetupQuestBannerPatternOversea);
     ScanDirect(FindGameObjectPattern,                  offsets.FindObject);
+    ScanDirect(SetActivePattern,                       offsets.ObjectActive);
+    ScanDirect(IsActivePattern,                        offsets.IsObjectActive);
     ScanDirect(SetUIDPattern,                          offsets.SetUid);
     ScanDirect(SetWaterMaskUIDPattern,                 offsets.SetWaterMaskUID);
     ScanDirect(SetupPlayerProfilePagePattern,          offsets.SetupPlayerProfilePage);
     ScanDirect(EventCameraMovePattern,                 offsets.CameraMove);
     ScanDirect(ShowOneDamageTextExPattern,             offsets.DamageText);
     ScanDirect(FindStringPattern,                      offsets.FindString);
-    ScanDirect(CraftEntryPartnerPattern,               offsets.CombineEntryPartner);
+    ScanDirect(CraftEntryPartnerPattern,               offsets.CombineEntryPartner, CraftEntryPartnerPatternOversea);
     ScanDirect(CraftEntryPattern,                      offsets.CombineEntry);
     ScanDirect(CheckCanEnterPattern,                   offsets.CheckEnter);
     ScanDirect(OpenTeamPageAccordinglyPattern,         offsets.OpenTeamAdvanced);
     ScanDirect(OpenTeamPattern,                        offsets.OpenTeam);
     ScanDirect(GetNamePattern,                         offsets.GetName);
     ScanDirect(GameUpdatePattern,                      offsets.GameUpdate);
-    ScanDirect(InLevelClockPageOkButtonClickedPattern,  offsets.InLevelClockPageOkButtonClicked);
-    ScanDirect(InLevelClockPageCloseButtonClickedPattern, offsets.InLevelClockPageCloseButtonClicked);
+    ScanDirect(InLevelClockPageOkButtonClickedPattern,  offsets.InLevelClockPageOkButtonClicked, InLevelClockPageOkButtonClickedPatternOversea);
+    ScanDirect(InLevelClockPageCloseButtonClickedPattern, offsets.InLevelClockPageCloseButtonClicked, InLevelClockPageCloseButtonClickedPatternOversea);
 	ScanDirect(GetComponentPattern,                     offsets.GetComponent);
 	ScanDirect(AvatarPaimonAppearPattern,               offsets.AvatarPaimonAppear);
 	ScanDirect(AvatarPaimonDisappearPattern,            offsets.AvatarPaimonDisappear);
@@ -321,20 +310,18 @@ static void ResolveOffsetsFromPatterns(HookFunctionOffsets& offsets)
 
     ScanRel(GetFrameCountPattern,      offsets.GetFps);
     ScanRel(SetFrameCountPattern,      offsets.SetFps);
-    ScanRel(SetActivePattern,          offsets.ObjectActive);
-    ScanRel(IsActivePattern,           offsets.IsObjectActive);
     ScanRel(DisplayFogPattern,         offsets.SetFog);
     //ScanRel(PlayerPerspectivePattern,  offsets.PlayerPerspective);
-    ScanRel(SetupResinListPattern,     offsets.SetupResinList);
-    ScanRel(CheckCanOpenMapPattern, offsets.CheckCanOpenMap);
+    ScanDirect(SetupResinListPattern,   offsets.SetupResinList);
+    ScanDirect(CheckCanOpenMapPattern, offsets.CheckCanOpenMap);
 
     // ---- Derived data offsets (read from code at a fixed offset) ----
 
-    // ClosePage = *(int32_t*)(ClosePageCallerPattern_result + 0x2A)
+    // ClosePage = *(int32_t*)(ClosePageCallerPattern_result + 0x23)
     if (!ClosePageCallerPattern.empty())
     {
         if (auto* addr = Scanner::Scan(ClosePageCallerPattern))
-            offsets.ClosePage = Scanner::ReadFieldOffset(addr, 0x2A);
+            offsets.ClosePage = Scanner::ReadFieldOffset(addr, 0x23);
     }
 
     if (!FastSkipTalkPattern.empty())
@@ -390,8 +377,10 @@ static void ResolveCatherineOffsetsFromPatterns(HookFunctionOffsets& offsets)
 		}
 	};
 
-	ScanIfMissing(CatherineEntryPattern,      offsets.CatherineEntry);
-	ScanIfMissing(CatherineOpenDialogPattern, offsets.CatherineOpenDialog);
+    ScanIfMissing(CatherineEntryPattern,      offsets.CatherineEntry);
+    ScanIfMissing(CatherineEntryPatternOversea, offsets.CatherineEntry);
+    ScanIfMissing(CatherineOpenDialogPattern, offsets.CatherineOpenDialog);
+    ScanIfMissing(CatherineOpenDialogPatternOversea, offsets.CatherineOpenDialog);
 
 	ScanIfMissing(CatherineDialogCtorPattern,         offsets.CatherineDialogCtor);
 	ScanIfMissing(CatherineDialogCtorPatternOversea,  offsets.CatherineDialogCtor);
@@ -415,7 +404,7 @@ static void ResolveCatherineOffsetsFromPatterns(HookFunctionOffsets& offsets)
 // 换版本时只需要更新 SetupPaimonConfigPattern 这一条特征码。
 // ===================================================================
 static constexpr int kUIEntryConfigScanLimit = 0x600;
-static constexpr int kUIEntryConfigAccessSize = 27;
+static constexpr int kUIEntryConfigAccessSize = 38;
 
 // 访问序列里各条指令的偏移。
 static constexpr int kStaticBlockMov = 0;
@@ -423,15 +412,11 @@ static constexpr int kStaticBlockDisp = 3;
 static constexpr int kStaticBlockMovSize = 7;
 static constexpr int kStaticFieldMov = 7;
 static constexpr int kStaticFieldDisp = 10;
-static constexpr int kTestRax = 14;
-static constexpr int kJe = 17;
-static constexpr int kEntryConfigsMov = 23;
-static constexpr int kEntryConfigsDisp = 26;
 
 // 模块镜像不会超过 1GB；用来过滤明显不成立的 RIP 目标。
 static constexpr INT64 kMaxModuleRva = 0x40000000;
 
-static bool MatchesUIEntryConfigAccess(const uint8_t* code)
+static bool MatchesUIEntryConfigAccess(const uint8_t* code, DWORD& entryConfigs)
 {
 	// mov rax, [rip+disp32]
 	if (code[kStaticBlockMov] != 0x48 ||
@@ -449,28 +434,48 @@ static bool MatchesUIEntryConfigAccess(const uint8_t* code)
 		return false;
 	}
 
-	// test rax, rax
-	if (code[kTestRax] != 0x48 ||
-		code[kTestRax + 1] != 0x85 ||
-		code[kTestRax + 2] != 0xC0)
+	// 7.3 checks the object with test before reading entryConfigs.
+	// Earlier builds can check a member with cmp instead.
+	int test = 14;
+	if (code[test] == 0x48 && code[test + 1] == 0x83 &&
+		code[test + 2] == 0x78 && code[test + 3] == 0x10 && code[test + 4] == 0)
+		test += 2;
+	else if (code[test] != 0x48 || code[test + 1] != 0x85 || code[test + 2] != 0xC0)
 	{
 		return false;
 	}
 
-	// je rel32
-	if (code[kJe] != 0x0F || code[kJe + 1] != 0x84)
+	// The compiler can emit either a short or a near conditional branch.
+	int mov = test + 3;
+	if (code[mov] == 0x74)
+		mov += 2;
+	else if (code[mov] == 0x0F && code[mov + 1] == 0x84)
+		mov += 6;
+	else
+		return false;
+
+	// 7.3 checks entryConfigs before reading the first list. The branch
+	// displacement can change when the compiler lays out the function.
+	if (code[mov] == 0x48 && code[mov + 1] == 0x83 &&
+		code[mov + 2] == 0x78 && code[mov + 3] == 0x10 && code[mov + 4] == 0)
+	{
+		mov += 5;
+		if (code[mov] == 0x74)
+			mov += 2;
+		else if (code[mov] == 0x0F && code[mov + 1] == 0x84)
+			mov += 6;
+		else
+			return false;
+	}
+
+	// The destination register varies between builds. The source is [rax+disp8].
+	if ((code[mov] != 0x48 && code[mov] != 0x4C) ||
+		code[mov + 1] != 0x8B || (code[mov + 2] & 0xC7) != 0x40)
 	{
 		return false;
 	}
 
-	// mov r8-r15, [rax+disp8]（7.2 是 mov r13, [rax+18h]）
-	if (code[kEntryConfigsMov] != 0x4C ||
-		code[kEntryConfigsMov + 1] != 0x8B ||
-		(code[kEntryConfigsMov + 2] & 0xC7) != 0x40)
-	{
-		return false;
-	}
-
+	entryConfigs = code[mov + 3];
 	return true;
 }
 
@@ -491,7 +496,8 @@ static bool TryResolveUIEntryConfigAccess(const void* function,
 		for (int offset = 0; offset + kUIEntryConfigAccessSize <= kUIEntryConfigScanLimit; ++offset)
 		{
 			const uint8_t* access = code + offset;
-			if (!MatchesUIEntryConfigAccess(access))
+			DWORD entry = 0;
+			if (!MatchesUIEntryConfigAccess(access, entry))
 			{
 				continue;
 			}
@@ -518,7 +524,7 @@ static bool TryResolveUIEntryConfigAccess(const void* function,
 
 			staticBlock = (DWORD)rva;
 			staticField = field;
-			entryConfigs = access[kEntryConfigsDisp];
+			entryConfigs = entry;
 			return true;
 		}
 	}
@@ -573,7 +579,7 @@ static void ResolveLegacyPaimonMenuOffsetsFromPatterns(HookFunctionOffsets& offs
 // ===================================================================
 // Master SetFov hook — also serves as the main per-frame dispatch
 // ===================================================================
-static int MasterHookSetFov(void* a1, float changeFovValue)
+static void MasterHookSetFov(void* a1, float changeFovValue)
 {
 	if (!gameUpdateInit)
 	{
@@ -591,9 +597,8 @@ static int MasterHookSetFov(void* a1, float changeFovValue)
 	if (originalSetFov)
 	{
 		SetFovFn original = (SetFovFn)originalSetFov;
-		return original(a1, changeFovValue);
+		original(a1, changeFovValue);
 	}
-	return 0;
 }
 
 // ===================================================================

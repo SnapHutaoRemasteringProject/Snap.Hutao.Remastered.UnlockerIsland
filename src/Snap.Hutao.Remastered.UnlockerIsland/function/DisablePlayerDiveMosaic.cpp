@@ -6,7 +6,7 @@
 
 typedef void (*PlayerDiveMosaicFn)(void*, float);
 
-const char playerDiveMosaicPatchBytes[] = { 0xB8, 0x00, 0x00, 0x00, 0x00 };
+static constexpr char playerDiveMosaicPatchBytes[] = "\xB8\x00\x00\x00\x00";
 
 void DisablePlayerDiveMosaic::Initialize()
 {
@@ -43,7 +43,8 @@ void* DisablePlayerDiveMosaic::GetHookFunction()
 
 bool DisablePlayerDiveMosaic::IsEnabled()
 {
-    return g_pEnv->DisablePlayerDiveMosaic != FALSE;
+    // OnUpdate must also restore the patched call when the setting is disabled.
+    return true;
 }
 
 void DisablePlayerDiveMosaic::HookPlayerDiveMosaic(void* a1, float a2)

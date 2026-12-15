@@ -14,6 +14,7 @@ public:
     FunctionType GetFunctionType() override { return FunctionType::CATHERINE_REDIRECT; }
 
     static void HookCatherineEntry(void* self);
+    static bool HookDailyDialog(void* self, int32_t index, const void* method);
 
     static void HookDialogCtor(void* self, void* method);
 

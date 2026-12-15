@@ -3,8 +3,7 @@
 #include "../dllmain.h"
 #include "../Logger.h"
 #include "HooksShared.h"
-
-typedef void(*SwitchInputDeviceToTouchScreenFn)(void*);
+#include "../utils/UnityUtils.h"
 
 void TouchMode::Initialize()
 {
@@ -19,15 +18,7 @@ void TouchMode::OnUpdate()
     if (gameUpdateInit && !touchScreenInit && g_pEnv->TouchMode && switchInputDeviceToTouchScreen)
     {
         touchScreenInit = true;
-        SwitchInputDeviceToTouchScreenFn switchInput = (SwitchInputDeviceToTouchScreenFn)switchInputDeviceToTouchScreen;
-        __try
-        {
-            switchInput(nullptr);
-        }
-        __except (EXCEPTION_EXECUTE_HANDLER)
-        {
-            // Ignore exceptions
-        }
+        SwitchInputDevice(switchInputDeviceToTouchScreen, MoleMole::DeviceType::TouchScreen);
     }
 }
 

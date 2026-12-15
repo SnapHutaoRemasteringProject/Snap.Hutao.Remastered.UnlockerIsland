@@ -14,7 +14,14 @@ uint32_t CatherineRedirect::s_callCount = 0;
 
 void CatherineRedirect::Initialize()
 {
-    if (g_pEnv->Offsets.CatherineEntry)
+    const bool sharedEntry = g_pEnv->Offsets.CatherineEntry &&
+        g_pEnv->Offsets.CatherineEntry == g_pEnv->Offsets.CatherineOpenDialog;
+    if (sharedEntry)
+    {
+        if (auto* address = GetFunctionAddress(g_pEnv->Offsets.CatherineEntry))
+            MH_CreateHook(address, &CatherineRedirect::HookDailyDialog, &originalCatherineEntry);
+    }
+    else if (g_pEnv->Offsets.CatherineEntry)
     {
         LPVOID catherineEntryAddr = GetFunctionAddress(g_pEnv->Offsets.CatherineEntry);
         if (catherineEntryAddr)
@@ -23,12 +30,12 @@ void CatherineRedirect::Initialize()
         }
     }
 
-    if (g_pEnv->Offsets.CatherineOpenDialog)
+    if (g_pEnv->Offsets.CatherineOpenDialog && !sharedEntry)
     {
         catherineOpenDialog = GetFunctionAddress(g_pEnv->Offsets.CatherineOpenDialog);
     }
 
-    if (g_pEnv->Offsets.CatherineDialogCtor)
+    if (g_pEnv->Offsets.CatherineDialogCtor && !sharedEntry)
     {
         LPVOID catherineDialogCtorAddr = GetFunctionAddress(g_pEnv->Offsets.CatherineDialogCtor);
         if (catherineDialogCtorAddr)
@@ -47,6 +54,27 @@ void CatherineRedirect::Initialize()
         findString = GetFunctionAddress(g_pEnv->Offsets.FindString);
     }
 }
+
+bool CatherineRedirect::HookDailyDialog(void* self, int32_t index, const void* method)
+{
+    using DailyDialogFn = bool (*)(void*, int32_t, const void*);
+    auto original = reinterpret_cast<DailyDialogFn>(originalCatherineEntry);
+    if (!original)
+        return false;
+
+    if (IsRedirectEnabled() && !s_redirecting && !CheckResistInBeyd() &&
+        ((++s_callCount) & 1u))
+    {
+        s_redirecting = true;
+        const bool opened = OpenExplorationPage();
+        s_redirecting = false;
+        if (opened)
+            return false;
+    }
+    return original(self, index, method);
+}
+
+
 
 void* CatherineRedirect::GetHookFunction()
 {

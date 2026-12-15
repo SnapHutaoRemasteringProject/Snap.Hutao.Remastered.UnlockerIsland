@@ -15,6 +15,7 @@ DisplayPaimon* DisplayPaimon::s_instance = nullptr;
 void DisplayPaimon::Initialize()
 {
     s_instance = this;
+    InitializeActorAccess();
 
     if (g_pEnv->Offsets.IsObjectActive)
     {
@@ -141,7 +142,8 @@ void DisplayPaimon::TryAppear(ULONGLONG now)
 
     Log("DisplayPaimon: triggering AvatarPaimonAppear");
     AvatarPaimonAppearFn avatarPaimonAppearFunc = (AvatarPaimonAppearFn)avatarPaimonAppear;
-    avatarPaimonAppearFunc(nullptr, nullptr, true);
+    if (auto* actor = GetPaimonActor())
+        avatarPaimonAppearFunc(actor, nullptr, true);
 }
 
 void DisplayPaimon::CheckPaimon(ULONGLONG now)

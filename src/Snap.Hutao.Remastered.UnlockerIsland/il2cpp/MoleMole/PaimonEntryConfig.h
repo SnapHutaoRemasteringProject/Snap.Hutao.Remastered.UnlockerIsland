@@ -22,4 +22,11 @@ namespace MoleMole
 		PaimonBeyondListType beyondList;
 	};
 #pragma pack(pop)
+
+	static_assert(offsetof(PaimonEntryConfig, entryType) == 0x00);
+	static_assert(offsetof(PaimonEntryConfig, titleTextMapID) == 0x08);
+	static_assert(offsetof(PaimonEntryConfig, icon) == 0x10);
+	static_assert(offsetof(PaimonEntryConfig, showCategory) == 0x1C);
+	static_assert(offsetof(PaimonEntryConfig, teyvatList) == 0x20);
+    static_assert(sizeof(PaimonEntryConfig) == 0x28);
 } /* MoleMole */

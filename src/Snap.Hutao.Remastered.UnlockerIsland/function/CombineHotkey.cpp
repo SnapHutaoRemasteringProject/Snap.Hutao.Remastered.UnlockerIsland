@@ -6,9 +6,8 @@
 #include "HooksShared.h"
 
 typedef Il2CppString* (*FindStringFn)(const char*);
-typedef bool(*CraftEntryPartnerFn)(Il2CppString*, void*, void*, void*, void*);
+typedef bool(*CraftEntryPartnerFn)(Il2CppString*, Il2CppString*, void*, void*, void*, const void*);
 typedef void(*CraftEntryFn)(void*);
-typedef bool(*CheckCanOpenMapFn)(void*);
 typedef bool(*CheckCanEnterFn)();
 
 // Forward declarations for static helpers
@@ -41,9 +40,6 @@ void CombineHotkey::Initialize()
         checkCanEnter = GetFunctionAddress(g_pEnv->Offsets.CheckEnter);
     }
 
-    // CheckCanOpenMap hook is managed by WeakMapCheck.
-    // originalCheckCanOpenMap (set by WeakMapCheck::Initialize)
-    // is used here via OpenCraftMenuCheck().
 }
 
 void CombineHotkey::OnUpdate()
@@ -62,20 +58,18 @@ void* CombineHotkey::GetHookFunction()
 
 bool CombineHotkey::IsEnabled()
 {
-    return g_pEnv->RedirectCombine != FALSE;
+    // The hotkey can request the synthesis page independently of redirection.
+    return true;
 }
 
 static bool OpenCraftMenuCheck()
 {
-    if (!originalCheckCanOpenMap || !checkCanEnter)
-    {
+    // The map-source check requires a live context object.
+    if (!checkCanEnter)
         return false;
-    }
 
-    CheckCanOpenMapFn checkCanOpenMapFunc = (CheckCanOpenMapFn)originalCheckCanOpenMap;
-    CheckCanEnterFn checkCanEnterFunc = (CheckCanEnterFn)checkCanEnter;
-
-    return !(checkCanOpenMapFunc(nullptr) || !checkCanEnterFunc());
+    CheckCanEnterFn checkCanEnterFunc = reinterpret_cast<CheckCanEnterFn>(checkCanEnter);
+    return checkCanEnterFunc();
 }
 
 static bool DoOpenCraftMenu(bool check)
@@ -96,10 +90,7 @@ static bool DoOpenCraftMenu(bool check)
     Il2CppString* strObj = findStringFunc(SYNTHESIS_PAGE_NAME);
 
     if (strObj)
-    {
-        craftEntryPartnerFunc(strObj, nullptr, nullptr, nullptr, nullptr);
-        return true;
-    }
+        return craftEntryPartnerFunc(strObj, nullptr, nullptr, nullptr, nullptr, nullptr);
 
     return false;
 }

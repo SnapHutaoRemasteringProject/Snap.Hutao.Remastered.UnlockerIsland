@@ -74,7 +74,7 @@ extern LPVOID fnDisplayFog;
 typedef void (*CatherineEntryFn)(void* self);                              // BJLLHHFDAEM::JEFBGNIMIHF（虚调用，只有 this）
 typedef bool (*CatherineOpenDialogFn)(void* self, int32_t idx);             // BLMOGIINPEM::LNJINJKFFHK
 typedef void (*CatherineDialogCtorFn)(void* self, void* method);            // BLMOGIINPEM::.ctor
-typedef bool (*ExplorationEntryFn)(void* action, Il2CppString* text);       // HGPJJCNAHLB(UIFactory)::BKJHPFINMPE（静态）
+typedef bool (*ExplorationEntryFn)(void* action, Il2CppString* text);
 typedef Il2CppString* (*FindStringFn)(const char* text);                    // 字符串 helper（UTF-8 -> Il2CppString）
 
 extern LPVOID catherineOpenDialog;            // LNJINJKFFHK 本体（开窗逻辑的调用目标）

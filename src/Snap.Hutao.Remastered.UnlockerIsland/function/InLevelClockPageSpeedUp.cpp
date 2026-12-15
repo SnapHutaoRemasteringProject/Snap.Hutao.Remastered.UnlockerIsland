@@ -2,13 +2,16 @@
 #include "../framework.h"
 #include "../dllmain.h"
 #include "../Logger.h"
-#include "../utils/Task.h"
+#include "../Constants.h"
+#include "../utils/Scanner.h"
 #include "HooksShared.h"
 
 typedef void (*ButtonClickedFn)(void*);
+static ButtonClickedFn closeClockPage = nullptr;
 
 void InLevelClockPageSpeedUp::Initialize()
 {
+    closeClockPage = reinterpret_cast<ButtonClickedFn>(Scanner::Scan(InLevelClockPageClosePagePattern));
     if (g_pEnv->Offsets.InLevelClockPageOkButtonClicked)
     {
         LPVOID inLevelClockPageOkButtonClickedAddr = GetFunctionAddress(g_pEnv->Offsets.InLevelClockPageOkButtonClicked);
@@ -38,16 +41,10 @@ void InLevelClockPageSpeedUp::HookInLevelClockPageOkButtonClicked(void* pThis)
 {
     ButtonClickedFn original = (ButtonClickedFn)originalInLevelClockPageOkButtonClicked;
 
-    if (g_pEnv->InLevelClockPageSpeedUp && inLevelClockPageCloseButtonClicked)
+    if (g_pEnv->InLevelClockPageSpeedUp && closeClockPage)
     {
-        ButtonClickedFn inLevelClockPageCloseButtonClickedFunc = (ButtonClickedFn)inLevelClockPageCloseButtonClicked;
-        Log("InLevelClockPage Speed Up");
         original(pThis);
-        Task::RunLater(100, [pThis]()
-            {
-                (*(void(__fastcall**)(void*, int64_t))(*(int64_t*)pThis + g_pEnv->Offsets.ClosePage))(pThis, 0i64);
-            });
-        inLevelClockPageCloseButtonClickedFunc(pThis);
+        closeClockPage(pThis);
         return;
     }
 

@@ -143,6 +143,24 @@ namespace Scanner
         return nullptr;
     }
 
+    void* Scan(const std::string& chinaSignature, const std::string& overseaSignature)
+    {
+        if (!g_hModule)
+        {
+            InitializeModuleHandle();
+            if (!g_hModule)
+                return nullptr;
+        }
+
+        wchar_t modulePath[MAX_PATH]{};
+        if (GetModuleFileNameW(g_hModule, modulePath, MAX_PATH) == 0)
+            return Scan(chinaSignature);
+
+        const std::wstring path(modulePath);
+        const bool isOversea = path.find(L"GenshinImpact.exe") != std::wstring::npos;
+        return Scan(isOversea ? overseaSignature : chinaSignature);
+    }
+
     void* ResolveRelative(void* instruction, int offset, int instrSize)
     {
         if (!instruction)

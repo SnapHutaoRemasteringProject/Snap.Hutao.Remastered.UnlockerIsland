@@ -13,5 +13,5 @@ public:
     void SetEnabled(bool enabled) override { (void)enabled; }
     FunctionType GetFunctionType() override { return FunctionType::REMOVE_TEAM_PROGRESS; }
 
-    static void HookOpenTeam();
+    static void HookOpenTeam(bool showExitDialog, uint32_t tutorialId, void* callback, const void* method);
 };

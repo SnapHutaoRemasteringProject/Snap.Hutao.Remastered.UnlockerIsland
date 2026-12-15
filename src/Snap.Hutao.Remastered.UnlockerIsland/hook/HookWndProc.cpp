@@ -3,6 +3,7 @@
 #include "../function/HooksShared.h"
 #include "../GamepadHotSwitch.h"
 #include "../Logger.h"
+#include "../utils/UnityUtils.h"
 #include <commctrl.h>
 
 static HWND g_hUnityWindow = nullptr;
@@ -77,18 +78,7 @@ void HandleSwitchToGamepad()
 {
     if (switchInputDeviceToJoypad)
     {
-        typedef void(*SwitchInputDeviceToJoypadFn)(void*);
-        SwitchInputDeviceToJoypadFn switchInput = (SwitchInputDeviceToJoypadFn)switchInputDeviceToJoypad;
-
-        __try
-        {
-            Log("[HookWndProc] Switched to gamepad input");
-            switchInput(nullptr);
-        }
-        __except (EXCEPTION_EXECUTE_HANDLER)
-        {
-
-        }
+        SwitchInputDevice(switchInputDeviceToJoypad, MoleMole::DeviceType::Joypad);
     }
     else
     {
@@ -100,17 +90,7 @@ void HandleSwitchToKeyboardMouse()
 {
     if (switchInputDeviceToKeyboardMouse)
     {
-        typedef void(*SwitchInputDeviceToKeyboardMouseFn)(void*);
-        SwitchInputDeviceToKeyboardMouseFn switchInput = (SwitchInputDeviceToKeyboardMouseFn)switchInputDeviceToKeyboardMouse;
-        
-        __try
-        {
-            Log("[HookWndProc] Switched to keyboard/mouse input");
-            switchInput(nullptr);
-        }
-        __except (EXCEPTION_EXECUTE_HANDLER)
-        {
-        }
+        SwitchInputDevice(switchInputDeviceToKeyboardMouse, MoleMole::DeviceType::KeyboardWithMouse);
     }
     else
     {

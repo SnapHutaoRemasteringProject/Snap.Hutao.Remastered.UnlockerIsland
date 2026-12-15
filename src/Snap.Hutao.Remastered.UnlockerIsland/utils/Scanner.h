@@ -8,6 +8,7 @@ namespace Scanner
     /// Scans the game module for the given byte pattern and returns
     /// the virtual address of the first match, or nullptr on failure.
     void* Scan(const std::string& signature);
+    void* Scan(const std::string& chinaSignature, const std::string& overseaSignature);
 
     /// Resolves a relative CALL/JMP target.
     /// @param instruction  address of the instruction (scan result)

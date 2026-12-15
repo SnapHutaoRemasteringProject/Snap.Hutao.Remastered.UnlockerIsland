@@ -4,7 +4,7 @@
 #include "../BeyondResist.h"
 #include "HooksShared.h"
 
-typedef void(*ShowOneDamageTextExFn)(void*, int, int, int, float, Il2CppString*, void*, void*, int);
+typedef void(*ShowOneDamageTextExFn)(void*, int, int, int, float, Il2CppString*, void*, void*, int, bool, float, bool, bool, float, const void*);
 
 void DisableDamageText::Initialize()
 {
@@ -28,7 +28,7 @@ bool DisableDamageText::IsEnabled()
     return g_pEnv->DisableDamageText != FALSE;
 }
 
-void DisableDamageText::HookShowOneDamageTextEx(void* pThis, int type_, int damageType, int showType, float damage, Il2CppString* showText, void* worldPos, void* attackee, int elementReactionType)
+void DisableDamageText::HookShowOneDamageTextEx(void* pThis, int type_, int damageType, int showType, float damage, Il2CppString* showText, void* worldPos, void* attackee, int elementReactionType, bool showCritical, float scale, bool isSelf, bool isCritical, float duration, const void* method)
 {
     if (g_pEnv->DisableDamageText && !CheckResistInBeyd())
     {
@@ -38,6 +38,6 @@ void DisableDamageText::HookShowOneDamageTextEx(void* pThis, int type_, int dama
     if (originalShowOneDamageTextEx)
     {
         ShowOneDamageTextExFn original = (ShowOneDamageTextExFn)originalShowOneDamageTextEx;
-        original(pThis, type_, damageType, showType, damage, showText, worldPos, attackee, elementReactionType);
+        original(pThis, type_, damageType, showType, damage, showText, worldPos, attackee, elementReactionType, showCritical, scale, isSelf, isCritical, duration, method);
     }
 }

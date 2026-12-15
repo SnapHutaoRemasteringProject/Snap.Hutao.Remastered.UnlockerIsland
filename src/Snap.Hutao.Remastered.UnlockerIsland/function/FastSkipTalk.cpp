@@ -4,7 +4,7 @@
 #include "../Logger.h"
 #include "HooksShared.h"
 
-const char fastSkipTalkPatchBytes[] = { 0x90, 0x90, 0x90, 0x90, 0x90, 0x90 };
+static constexpr char fastSkipTalkPatchBytes[] = "\x90\x90\x90\x90\x90\x90";
 
 void FastSkipTalk::Initialize()
 {
@@ -15,7 +15,10 @@ void FastSkipTalk::Initialize()
         LPVOID addr = GetFunctionAddress(offset);
         if (addr)
         {
-            this->patch = new Patch(addr, fastSkipTalkPatchBytes, 6);
+            // A short JBE is two bytes; a near JBE is six.
+            const unsigned char* code = static_cast<const unsigned char*>(addr);
+            const size_t size = code[0] == 0x76 ? 2 : 6;
+            this->patch = new Patch(addr, fastSkipTalkPatchBytes, size);
             this->m_lastState = g_pEnv->FastSkipTalk != FALSE;
             this->patch->SetIsPatched(this->m_lastState);
             if (this->m_lastState)
@@ -48,5 +51,6 @@ void* FastSkipTalk::GetHookFunction()
 
 bool FastSkipTalk::IsEnabled()
 {
-    return g_pEnv->FastSkipTalk != FALSE;
+    // OnUpdate also restores the patch when the setting is turned off.
+    return true;
 }

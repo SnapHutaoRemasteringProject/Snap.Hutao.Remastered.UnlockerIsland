@@ -49,10 +49,19 @@ void HideQuestBanner::HookSetupQuestBanner(void* pThis)
         ((SetupQuestBannerFn)originalSetupQuestBanner)(pThis);
     }
 
-    // Find the banner by its stable scene path so regional controller layouts do not matter.
+    // CN 7.3: DGNHJEHGLBO.DDBPCHODLBD -> MonoInLevelMapPage._questBannerGroup.
     if (g_pEnv->HideQuestBanner && setActive)
     {
-        if (void* banner = FindGameObject(QUEST_BANNER_PATH))
+        if (g_pEnv->IsOversea)
+        {
+            if (void* banner = FindGameObject(QUEST_BANNER_PATH))
+                reinterpret_cast<SetActiveFn>(setActive)(banner, false);
+            return;
+        }
+        void* page = *reinterpret_cast<void**>(static_cast<unsigned char*>(pThis) + 0x2C0);
+        if (!page)
+            return;
+        if (void* banner = *reinterpret_cast<void**>(static_cast<unsigned char*>(page) + 0xC8))
             ((SetActiveFn)setActive)(banner, false);
     }
 }

@@ -310,7 +310,7 @@ static void ResolveOffsetsFromPatterns(HookFunctionOffsets& offsets)
 
     ScanRel(GetFrameCountPattern,      offsets.GetFps);
     ScanRel(SetFrameCountPattern,      offsets.SetFps);
-    ScanRel(DisplayFogPattern,         offsets.SetFog);
+    ScanDirect(DisplayFogPattern,      offsets.SetFog);
     //ScanRel(PlayerPerspectivePattern,  offsets.PlayerPerspective);
     ScanDirect(SetupResinListPattern,   offsets.SetupResinList);
     ScanDirect(CheckCanOpenMapPattern, offsets.CheckCanOpenMap);

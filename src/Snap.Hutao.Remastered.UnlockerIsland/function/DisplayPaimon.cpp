@@ -15,7 +15,7 @@ DisplayPaimon* DisplayPaimon::s_instance = nullptr;
 void DisplayPaimon::Initialize()
 {
     s_instance = this;
-    InitializeActorAccess();
+    InitializeActorAccess(g_pEnv->IsOversea != FALSE);
 
     if (g_pEnv->Offsets.IsObjectActive)
     {
@@ -140,10 +140,12 @@ void DisplayPaimon::TryAppear(ULONGLONG now)
 {
     m_lastAppear = now;
 
-    Log("DisplayPaimon: triggering AvatarPaimonAppear");
     AvatarPaimonAppearFn avatarPaimonAppearFunc = (AvatarPaimonAppearFn)avatarPaimonAppear;
-    if (auto* actor = GetPaimonActor())
+    if (void* actor = GetPaimonAppearReceiver())
+    {
+        Logf("DisplayPaimon: triggering AvatarPaimonAppear (actor=%p)", actor);
         avatarPaimonAppearFunc(actor, nullptr, true);
+    }
 }
 
 void DisplayPaimon::CheckPaimon(ULONGLONG now)
@@ -157,6 +159,8 @@ void DisplayPaimon::CheckPaimon(ULONGLONG now)
 
     if (!m_cacheValid)
     {
+        // GameObject.Find excludes inactive objects; actor access must still run.
+        TryAppear(now);
         ScheduleCheck(now, CACHE_MISS_RETRY_MS);
         return;
     }

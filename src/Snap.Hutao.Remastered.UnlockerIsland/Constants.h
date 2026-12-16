@@ -23,9 +23,8 @@ extern const char* EXPLORATION_PAGE_ID;
 extern const wchar_t* BEYOND_TEXT_COLOR_ORIGINAL;
 extern const wchar_t* BEYOND_TEXT_COLOR_GREEN;
 
-extern std::string ActorManagerAccessPattern;
+extern std::string ActorManagerGetGlobalActorCallPattern;
 extern std::string ActorManagerAccessPatternOversea;
-extern std::string GetPaimonEntityPattern;
 extern std::string GetPaimonEntityPatternOversea;
 extern std::string GetActorByEntityPattern;
 

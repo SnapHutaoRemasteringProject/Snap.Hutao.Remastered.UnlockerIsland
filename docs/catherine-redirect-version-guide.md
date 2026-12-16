@@ -154,7 +154,8 @@ powershell -ExecutionPolicy Bypass -File scripts\gen-signatures-from-ida.ps1 `
 # Release x64 编译
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
 & (Join-Path $vs "MSBuild\Current\Bin\MSBuild.exe") `
-    "src\Snap.Hutao.Remastered.UnlockerIsland\Snap.Hutao.Remastered.UnlockerIsland.vcxproj" `
+    "src\Snap.Hutao.Remastered.UnlockerIsland.slnx" `
+    -target:Snap_Hutao_Remastered_UnlockerIsland `
     /p:Configuration=Release /p:Platform=x64 /m
 ```
 

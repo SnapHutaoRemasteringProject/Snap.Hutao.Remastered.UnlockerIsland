@@ -40,7 +40,7 @@ struct HookFunctionOffsets
 	DWORD SetWaterMaskUID;                     // MonoUIWaterMask.SetWaterMaskUID  [pattern scan] (was Reserved3)
 	DWORD FastSkipTalk;                        // 跳过对话冷却：FastSkipTalk 函数里 ucomiss 后面那条 jbe（按指令形状定位，NOP 6 字节）(was Reserved4)
 	DWORD SetText;                             // UnityEngine.UI.Text.set_text
-	DWORD AvatarPaimonAppear;                  // GlobalActor.AvatarPaimonAppear
+	DWORD AvatarPaimonAppear;                  // MoleMole.BaseActor.AvatarPaimonAppear
 
 	DWORD GetComponent;                        // GameObject.GetComponent(String type)
 

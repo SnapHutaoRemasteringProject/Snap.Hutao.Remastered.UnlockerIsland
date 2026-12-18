@@ -39,8 +39,6 @@ extern LPVOID inLevelClockPageCloseButtonClicked;
 
 // --- State flags ---
 extern bool gameUpdateInit;
-extern bool touchScreenInit;
-extern bool gamepadHotSwitchInitialized;
 extern bool isResistedLastFrame;
 
 // --- Craft menu request flag ---

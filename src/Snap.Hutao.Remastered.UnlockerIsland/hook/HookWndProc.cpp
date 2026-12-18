@@ -3,7 +3,6 @@
 #include "../function/HooksShared.h"
 #include "../GamepadHotSwitch.h"
 #include "../Logger.h"
-#include "../utils/UnityUtils.h"
 #include <commctrl.h>
 
 static HWND g_hUnityWindow = nullptr;
@@ -34,10 +33,7 @@ LRESULT CALLBACK WindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
     case WM_XBUTTONUP:
     case WM_MOUSEWHEEL:
     case WM_MOUSEHWHEEL:
-        if (GamepadHotSwitch::GetInstance().IsEnabled())
-        {
-            GamepadHotSwitch::GetInstance().ProcessWindowMessage(uMsg, wParam, lParam);
-        }
+        GamepadHotSwitch::GetInstance().ProcessWindowMessage(uMsg, wParam, lParam);
         break;
 
 
@@ -50,25 +46,14 @@ LRESULT CALLBACK WindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 		return 0;
 
     case WM_CLOSE:
-        Log("[HookWndProc] WM_CLOSE received, initiating graceful shutdown");
-        GamepadHotSwitch::GetInstance().Shutdown();
-        Log("[HookWndProc] GamepadHotSwitch shutdown complete, calling ExitProcess(0)");
-
-        DefSubclassProc(hWnd, uMsg, wParam, lParam);
-        ExitProcess(0);  // Force process exit
-
-        return 0;
+        // In-game exit handling doesn't go through here.
+        break;
 
     case WM_DESTROY:
-        Log("[HookWndProc] WM_DESTROY received, forcing process termination");
+        // Doesn't cover early exits that occur before the window subclass is installed.
         GamepadHotSwitch::GetInstance().Shutdown();
+        break;
 
-        // Force terminate current process immediately
-        Log("[HookWndProc] Calling TerminateProcess on current process");
-        TerminateProcess(GetCurrentProcess(), 0);
-        ExitProcess(0);
-
-        return 0;
     }
 
     return DefSubclassProc(hWnd, uMsg, wParam, lParam);
@@ -78,7 +63,13 @@ void HandleSwitchToGamepad()
 {
     if (switchInputDeviceToJoypad)
     {
-        SwitchInputDevice(switchInputDeviceToJoypad, MoleMole::DeviceType::Joypad);
+        __try
+        {
+            reinterpret_cast<void(*)(void*)>(switchInputDeviceToJoypad)(nullptr);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+        }
     }
     else
     {
@@ -90,7 +81,13 @@ void HandleSwitchToKeyboardMouse()
 {
     if (switchInputDeviceToKeyboardMouse)
     {
-        SwitchInputDevice(switchInputDeviceToKeyboardMouse, MoleMole::DeviceType::KeyboardWithMouse);
+        __try
+        {
+            reinterpret_cast<void(*)(void*)>(switchInputDeviceToKeyboardMouse)(nullptr);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+        }
     }
     else
     {

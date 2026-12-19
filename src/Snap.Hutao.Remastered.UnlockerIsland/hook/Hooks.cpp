@@ -70,8 +70,6 @@ LPVOID inLevelClockPageCloseButtonClicked = nullptr;
 
 // State flags
 bool gameUpdateInit = false;
-bool touchScreenInit = false;
-bool gamepadHotSwitchInitialized = false;
 bool isResistedLastFrame = false;
 
 // Craft menu request flag
@@ -252,25 +250,10 @@ static void ResolveOffsetsFromPatterns(HookFunctionOffsets& offsets)
             out = (DWORD)GetVirtualAddress((INT64)addr);
     };
 
-    ScanDirect(SetFovPattern,                        offsets.SetFov);
-    auto scanInputSwitch = [](const std::string& pattern, const std::string& overseaPattern, int callOffset, DWORD& result)
-    {
-        auto* site = overseaPattern.empty() ? Scanner::Scan(pattern) : Scanner::Scan(pattern, overseaPattern);
-        if (site)
-        {
-            auto* code = static_cast<uint8_t*>(site);
-            auto* fields = Scanner::ResolveRelative(site, 3, 7);
-            auto* target = Scanner::ResolveRelative(code + callOffset);
-            if (fields && target)
-            {
-                SetInputDeviceContext(fields, Scanner::ReadFieldOffset(site, 10));
-                result = (DWORD)GetVirtualAddress((INT64)target);
-            }
-        }
-    };
-    scanInputSwitch(SwitchInputDeviceToTouchScreenPattern, SwitchInputDeviceToTouchScreenPatternOversea, 28, offsets.TouchInput);
-    scanInputSwitch(SwitchInputDeviceToKeyboardPattern, SwitchInputDeviceToKeyboardPatternOversea, 31, offsets.KeyboardMouseInput);
-    scanInputSwitch(SwitchInputDeviceToJoypadPattern, SwitchInputDeviceToJoypadPatternOversea, 31, offsets.JoypadInput);
+    ScanDirect(SetFovPattern,                          offsets.SetFov);
+	ScanDirect(SwitchInputDeviceToTouchScreenPattern,  offsets.TouchInput);
+	ScanDirect(SwitchInputDeviceToKeyboardPattern,     offsets.KeyboardMouseInput);
+	ScanDirect(SwitchInputDeviceToJoypadPattern,       offsets.JoypadInput);
     ScanDirect(SetupQuestBannerPattern,                offsets.QuestBanner, SetupQuestBannerPatternOversea);
     ScanDirect(FindGameObjectPattern,                  offsets.FindObject);
     ScanDirect(SetActivePattern,                       offsets.ObjectActive);

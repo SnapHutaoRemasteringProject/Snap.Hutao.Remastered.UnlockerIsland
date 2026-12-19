@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class DisablePlayerPerspective : public IFunction
+class DisablePlayerPerspective : public IFeature
 {
 public:
     void Initialize() override;

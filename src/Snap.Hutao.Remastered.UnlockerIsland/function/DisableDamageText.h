@@ -1,10 +1,10 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 #include "../framework.h"
 
-class DisableDamageText : public IFunction
+class DisableDamageText : public IFeature
 {
 public:
     void Initialize() override;

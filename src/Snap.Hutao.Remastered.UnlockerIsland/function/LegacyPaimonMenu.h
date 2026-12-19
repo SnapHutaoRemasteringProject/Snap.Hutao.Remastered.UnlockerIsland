@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 #include "../il2cpp/MoleMole/PaimonEntryType.h"
 
@@ -17,7 +17,7 @@
 // 从该函数自己的静态缓存读取，静态块 / 字段偏移由 Hooks.cpp 从机器码
 // 里解析，不再依赖固定 RVA。
 // ============================================================
-class LegacyPaimonMenu : public IFunction
+class LegacyPaimonMenu : public IFeature
 {
 public:
     void Initialize() override;

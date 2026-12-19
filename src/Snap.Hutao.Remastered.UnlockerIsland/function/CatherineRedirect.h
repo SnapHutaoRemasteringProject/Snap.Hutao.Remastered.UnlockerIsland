@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class CatherineRedirect : public IFunction
+class CatherineRedirect : public IFeature
 {
 public:
     void Initialize() override;

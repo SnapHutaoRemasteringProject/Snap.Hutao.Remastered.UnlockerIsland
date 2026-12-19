@@ -1,10 +1,10 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 #include "../utils/Patch.h"
 
-class FastSkipTalk : public IFunction
+class FastSkipTalk : public IFeature
 {
 public:
     void Initialize() override;

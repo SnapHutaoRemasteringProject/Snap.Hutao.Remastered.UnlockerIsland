@@ -9,7 +9,7 @@ Genshin Impact (YuanShen.exe 国服 / GenshinImpact.exe 外服) 客户端 hook �
 ## 工程结构（src/ 下三个工程）
 
 - `Snap.Hutao.Remastered.UnlockerIsland/` — 主功能 DLL（`ConfigurationType = DynamicLibrary`）。游戏功能全部在这里。
-- `Dumper/` — 独立的单文件研究 DLL（`Dumper/dllmain.cpp`）。自带 `GameOffsets` 硬编码偏移、`AddLog`/`DumpStack`，日志写到 `E:\GameDumps\*.log` 和控制台。**不读取 HookEnvironment，独立于 IFunction 架构**。用于调试/导出 GameObject 等。
+- `Dumper/` — 独立的单文件研究 DLL（`Dumper/dllmain.cpp`）。自带 `GameOffsets` 硬编码偏移、`AddLog`/`DumpStack`，日志写到 `E:\GameDumps\*.log` 和控制台。**不读取 HookEnvironment，独立于 IFeature 架构**。用于调试/导出 GameObject 等。
 - `Snap.Hutao.Remastered.UnlockerIsland.Test/` — **注入工具 EXE，不是单元测试**。挂起启动游戏（路径硬编码在 `FindGameExecutable()`）→ 创建共享内存 HookEnvironment → 注入 `TargetDllName`（当前是 `Dumper.dll`）→ 恢复游戏。`ConfigureEnvironment()` 设置所有功能开关和 offsets。改 `TargetDllName` 可切换注入哪个 DLL。
 
 ## Build
@@ -36,13 +36,13 @@ $msbuild = Join-Path $vs "MSBuild\Current\Bin\MSBuild.exe"
 
 **ABI 约束：`HookEnvironment` / `HookFunctionOffsets` 的布局经共享内存给外部 Provider（本仓库外的宿主程序）。禁止给这两个结构加字段**，否则外部 Provider 端不兼容。若新功能必须由外部开关控制，需同步更新外部 Provider 和 Test 的 `ConfigureEnvironment()`，并谨慎处理。`IslandState` 枚举是 DLL 回写给宿主的启动状态（Started/Error/Stopped）。
 
-### IFunction 架构
+### IFeature 架构
 
-`hook/Hooks.cpp` 按功能拆分：每个 `FunctionType` 对应 `function/` 下一个 `IFunction` 子类（`Initialize` / `OnUpdate` / `GetHookFunction` / `IsEnabled` / `SetEnabled` / `GetFunctionType`）。
+`hook/Hooks.cpp` 按功能拆分：每个 `FunctionType` 对应 `function/` 下一个 `IFeature` 子类（`Initialize` / `OnUpdate` / `GetHookFunction` / `IsEnabled` / `SetEnabled` / `GetFunctionType`）。
 
-- `SetupHooks()`：选择偏移来源（`g_pEnv->ProvideOffsets` 为真用运行时提供的 `g_pEnv->Offsets`，否则用硬编码表）→ 创建所有 IFunction 实例 → 逐个 `Initialize()`（解析自身偏移 + `MH_CreateHook`）→ 挂主钩子（SetFov / SetUID / GameUpdate）。
+- `SetupHooks()`：选择偏移来源（`g_pEnv->ProvideOffsets` 为真用运行时提供的 `g_pEnv->Offsets`，否则用硬编码表）→ 创建所有 IFeature 实例 → 逐个 `Initialize()`（解析自身偏移 + `MH_CreateHook`）→ 挂主钩子（SetFov / SetUID / GameUpdate）。
 - `MasterHookSetFov`：每帧先 `DispatchUpdate()` 再执行 FOV 覆写，是主分发生。
-- `DispatchUpdate()`：`CheckResistInBeyd()` → 2000ms 限频 `CacheResistState()` → 遍历所有启用 IFunction 的 `OnUpdate()`。
+- `DispatchUpdate()`：`CheckResistInBeyd()` → 2000ms 限频 `CacheResistState()` → 遍历所有启用 IFeature 的 `OnUpdate()`。
 - 共享全局变量（`findString`、`findGameObject`、`setActive` 等函数指针 + `originalSetFov` 等 trampoline）**定义在 Hooks.cpp，声明在 `function/HooksShared.h`**。新增 hook 的 trampoline 要在这里声明 + 在 Hooks.cpp 定义。
 
 ### 偏移
@@ -59,7 +59,7 @@ $msbuild = Join-Path $vs "MSBuild\Current\Bin\MSBuild.exe"
 ## 新增一个功能（checklist）
 
 1. `HookFunctionOffsets.h` 加偏移字段 + `Constants.cpp` 两张表赋值（或依赖 `ProvideOffsets`）。
-2. `function/Xxx.h/.cpp` 实现 `IFunction`：`Initialize()` 里 `GetFunctionAddress(offset)` + `MH_CreateHook`；若需要原始 trampoline，在 `HooksShared.h` 声明、`Hooks.cpp` 定义。
+2. `function/Xxx.h/.cpp` 实现 `IFeature`：`Initialize()` 里 `GetFunctionAddress(offset)` + `MH_CreateHook`；若需要原始 trampoline，在 `HooksShared.h` 声明、`Hooks.cpp` 定义。
 3. `function/FunctionType.h` 加枚举值。
 4. `SetupHooks()` 里 `new Xxx()` 注册。
 5. 如需外部开关：改 `HookEnvironment.h`（**注意 ABI 约束**，同步外部 Provider + Test）。

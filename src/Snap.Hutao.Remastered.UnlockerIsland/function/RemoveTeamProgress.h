@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class RemoveTeamProgress : public IFunction
+class RemoveTeamProgress : public IFeature
 {
 public:
     void Initialize() override;

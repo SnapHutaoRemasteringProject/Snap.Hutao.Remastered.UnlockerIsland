@@ -6,7 +6,7 @@
 
 // ============================================================
 // Shared function pointers resolved from offsets.
-// These are used across multiple IFunction implementations
+// These are used across multiple IFeature implementations
 // and by BeyondResist.cpp / HookWndProc.cpp.
 // ============================================================
 
@@ -21,6 +21,8 @@ extern LPVOID getName;          // GetNameFn (used by HideGrass)
 extern LPVOID switchInputDeviceToTouchScreen;
 extern LPVOID switchInputDeviceToKeyboardMouse;
 extern LPVOID switchInputDeviceToJoypad;
+extern LPVOID touchAndKeyboardCallSite;
+extern LPVOID inputHotSwitchPatchAddress;
 
 // --- Craft / Combine (used by CombineHotkey) ---
 extern LPVOID craftEntryPartner;
@@ -36,6 +38,7 @@ extern LPVOID originalAvatarPaimonDisappear;
 
 // --- InLevelClockPage (used by InLevelClockPageSpeedUp) ---
 extern LPVOID inLevelClockPageCloseButtonClicked;
+extern LPVOID inLevelClockPageClosePageFunction;
 
 // --- State flags ---
 extern bool gameUpdateInit;

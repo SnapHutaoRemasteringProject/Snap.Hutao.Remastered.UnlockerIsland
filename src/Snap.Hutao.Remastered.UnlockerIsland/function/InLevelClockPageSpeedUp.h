@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class InLevelClockPageSpeedUp : public IFunction
+class InLevelClockPageSpeedUp : public IFeature
 {
 public:
     void Initialize() override;

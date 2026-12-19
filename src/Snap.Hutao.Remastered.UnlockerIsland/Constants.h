@@ -23,20 +23,19 @@ extern const char* EXPLORATION_PAGE_ID;
 extern const wchar_t* BEYOND_TEXT_COLOR_ORIGINAL;
 extern const wchar_t* BEYOND_TEXT_COLOR_GREEN;
 
-extern std::string ActorManagerGetGlobalActorCallPattern;
-extern std::string ActorManagerAccessPatternOversea;
-extern std::string GetPaimonEntityPatternOversea;
-extern std::string GetActorByEntityPattern;
-
 extern std::string GetFrameCountPattern;
 extern std::string SetFrameCountPattern;
 extern std::string SetFovPattern;
 extern std::string InputHotSwitchPattern;
 extern std::string InputHotSwitchPatternOversea;
 extern std::string SwitchInputDeviceToTouchAndKeyboardPattern;
+extern std::string SwitchInputDeviceToTouchAndKeyboardPatternOversea;
 extern std::string SwitchInputDeviceToTouchScreenPattern;
+extern std::string SwitchInputDeviceToTouchScreenPatternOversea;
 extern std::string SwitchInputDeviceToKeyboardPattern;
+extern std::string SwitchInputDeviceToKeyboardPatternOversea;
 extern std::string SwitchInputDeviceToJoypadPattern;
+extern std::string SwitchInputDeviceToJoypadPatternOversea;
 extern std::string SetupQuestBannerPattern;
 extern std::string SetupQuestBannerPatternOversea;
 extern std::string FindGameObjectPattern;
@@ -73,6 +72,7 @@ extern std::string AvatarPaimonDisappearPattern;
 extern std::string SetTextPattern;
 extern std::string SetWaterMaskUIDPattern;
 extern std::string SetupPlayerProfilePagePattern;
+extern std::string SetupPlayerProfilePagePatternOversea;
 extern std::string FastSkipTalkPattern;
 extern std::string SetupPaimonConfigPattern;
 extern std::string CatherineEntryPattern;
@@ -87,3 +87,17 @@ extern std::string ExplorationEntryPatternOversea;
 // Hardcoded offsets (used when game does not provide offsets via shared memory)
 extern HookFunctionOffsets g_ChinaOffsets;
 extern HookFunctionOffsets g_OverseaOffsets;
+
+struct KnownGameBuild
+{
+    const char* Name;
+    const char* Sha256;
+    const HookFunctionOffsets* Offsets;
+    DWORD TouchAndKeyboardCallSite;
+    DWORD InputHotSwitch;
+    DWORD ClosePageFunction;
+};
+
+// Returns the pre-scanned offset table when the running game executable's
+// SHA-256 matches a known build; returns nullptr when pattern scanning is needed.
+const KnownGameBuild* GetMatchedKnownBuild();

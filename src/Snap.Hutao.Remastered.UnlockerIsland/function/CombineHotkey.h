@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class CombineHotkey : public IFunction
+class CombineHotkey : public IFeature
 {
 public:
     void Initialize() override;

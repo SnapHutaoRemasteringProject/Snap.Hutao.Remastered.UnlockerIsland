@@ -19,6 +19,9 @@ void HideQuestBanner::Initialize()
         }
     }
 
+    if (g_pEnv->Offsets.FindString && !findString)
+        findString = GetFunctionAddress(g_pEnv->Offsets.FindString);
+
     if (g_pEnv->Offsets.FindObject)
         findGameObject = GetFunctionAddress(g_pEnv->Offsets.FindObject);
 
@@ -49,19 +52,11 @@ void HideQuestBanner::HookSetupQuestBanner(void* pThis)
         ((SetupQuestBannerFn)originalSetupQuestBanner)(pThis);
     }
 
-    // CN 7.3: DGNHJEHGLBO.DDBPCHODLBD -> MonoInLevelMapPage._questBannerGroup.
+    // Find the banner by its stable scene path so controller layouts/offsets
+    // do not have to be tracked across client builds.
     if (g_pEnv->HideQuestBanner && setActive)
     {
-        if (g_pEnv->IsOversea)
-        {
-            if (void* banner = FindGameObject(QUEST_BANNER_PATH))
-                reinterpret_cast<SetActiveFn>(setActive)(banner, false);
-            return;
-        }
-        void* page = *reinterpret_cast<void**>(static_cast<unsigned char*>(pThis) + 0x2C0);
-        if (!page)
-            return;
-        if (void* banner = *reinterpret_cast<void**>(static_cast<unsigned char*>(page) + 0xC8))
-            ((SetActiveFn)setActive)(banner, false);
+        if (void* banner = FindGameObject(QUEST_BANNER_PATH))
+            reinterpret_cast<SetActiveFn>(setActive)(banner, false);
     }
 }

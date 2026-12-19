@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class EnableSetFps : public IFunction
+class EnableSetFps : public IFeature
 {
 public:
     void Initialize() override;

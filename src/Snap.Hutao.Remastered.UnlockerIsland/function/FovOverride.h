@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class FovOverride : public IFunction
+class FovOverride : public IFeature
 {
 public:
     void Initialize() override;

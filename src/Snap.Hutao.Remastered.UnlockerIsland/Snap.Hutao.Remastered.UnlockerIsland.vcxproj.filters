@@ -85,7 +85,7 @@
     <ClInclude Include="utils\Task.h">
       <Filter>头文件\utils</Filter>
     </ClInclude>
-    <ClInclude Include="function\IFunction.h">
+    <ClInclude Include="function\IFeature.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
     <ClInclude Include="function\FunctionType.h">
@@ -229,7 +229,7 @@
     <ClCompile Include="utils\UnityUtils.cpp">
       <Filter>源文件\utils</Filter>
     </ClCompile>
-    <ClCompile Include="function\IFunction.cpp">
+    <ClCompile Include="function\IFeature.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
     <ClCompile Include="function\FovOverride.cpp">

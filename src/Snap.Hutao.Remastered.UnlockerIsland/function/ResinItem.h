@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class ResinItem : public IFunction
+class ResinItem : public IFeature
 {
 public:
     void Initialize() override;

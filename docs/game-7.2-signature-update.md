@@ -3,7 +3,7 @@
 > 适用版本：**国服** `YuanShen.exe` 7.2（`D:\Genshin Impact Game\YuanShen.exe`）
 > 与**国际服** `GenshinImpact.exe` 7.2（`D:\OS Genshin\GenshinImpact.exe`），2026-11-07。
 > 7.2 的 AOT 代码整体重编译过一次：类型名全换（`BJLLHHFDAEM→BNHCLKOHEFI` 等）、
-> 字段偏移与栈帧大小全变，但**函数形状（参数/返回值）没变**，所以 `IFunction` 层不用动。
+> 字段偏移与栈帧大小全变，但**函数形状（参数/返回值）没变**，所以 `IFeature` 层不用动。
 
 ## 1. 结论
 

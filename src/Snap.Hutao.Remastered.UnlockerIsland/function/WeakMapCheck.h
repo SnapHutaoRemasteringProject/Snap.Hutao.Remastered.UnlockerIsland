@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class WeakMapCheck : public IFunction
+class WeakMapCheck : public IFeature
 {
 public:
     void Initialize() override;

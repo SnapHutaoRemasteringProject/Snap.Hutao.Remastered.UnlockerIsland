@@ -159,7 +159,7 @@
     <ClInclude Include="dllmain.h" />
     <ClInclude Include="framework.h" />
     <ClInclude Include="function\FunctionType.h" />
-    <ClInclude Include="function\IFunction.h" />
+    <ClInclude Include="function\IFeature.h" />
     <ClInclude Include="function\HooksShared.h" />
     <ClInclude Include="function\FovOverride.h" />
     <ClInclude Include="function\DisablePlayerPerspective.h" />
@@ -211,7 +211,7 @@
     <ClCompile Include="Constants.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="framework.cpp" />
-    <ClCompile Include="function\IFunction.cpp" />
+    <ClCompile Include="function\IFeature.cpp" />
     <ClCompile Include="GamepadHotSwitch.cpp" />
     <ClCompile Include="hook\Hooks.cpp" />
     <ClCompile Include="hook\HookWndProc.cpp" />

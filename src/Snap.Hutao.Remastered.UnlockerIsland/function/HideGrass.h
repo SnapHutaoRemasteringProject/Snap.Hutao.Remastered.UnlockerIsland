@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class HideGrass : public IFunction
+class HideGrass : public IFeature
 {
 public:
     void Initialize() override;

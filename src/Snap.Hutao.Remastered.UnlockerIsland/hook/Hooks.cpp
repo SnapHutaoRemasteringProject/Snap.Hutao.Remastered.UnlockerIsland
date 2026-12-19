@@ -53,6 +53,8 @@ LPVOID getName = nullptr;
 LPVOID switchInputDeviceToTouchScreen = nullptr;
 LPVOID switchInputDeviceToKeyboardMouse = nullptr;
 LPVOID switchInputDeviceToJoypad = nullptr;
+LPVOID touchAndKeyboardCallSite = nullptr;
+LPVOID inputHotSwitchPatchAddress = nullptr;
 
 // Craft / Combine
 LPVOID craftEntryPartner = nullptr;
@@ -67,6 +69,7 @@ LPVOID avatarPaimonAppear = nullptr;
 
 // InLevelClockPage
 LPVOID inLevelClockPageCloseButtonClicked = nullptr;
+LPVOID inLevelClockPageClosePageFunction = nullptr;
 
 // State flags
 bool gameUpdateInit = false;
@@ -113,7 +116,7 @@ LPVOID originalSetupPaimonConfig = nullptr;
 // ===================================================================
 // Function registry & dispatch
 // ===================================================================
-static std::vector<IFunction*> g_functions;
+static std::vector<IFeature*> g_functions;
 
 typedef void (*SetFovFn)(void*, float);
 typedef void (*UpdateFn)(void*);
@@ -138,37 +141,44 @@ static void DispatchUpdate()
 
 DWORD ScanPlayerDiveMosaic()
 {
-    void* caller = Scanner::Scan(PlayerDiveMosaicPattern, PlayerDiveMosaicPatternOversea);
+	void* caller = Scanner::Scan(PlayerDiveMosaicPattern, PlayerDiveMosaicPatternOversea);
 	void* displayEffect = Scanner::Scan(DisplayEffectPattern);
 
 	if (!caller || !displayEffect)
 		return 0;
 
-	DWORD64 imageBase = 0;
-	const RUNTIME_FUNCTION* function = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(caller), &imageBase, nullptr);
-	if (!function || imageBase + function->BeginAddress != reinterpret_cast<DWORD64>(caller))
-		return 0;
-
-	const size_t length = function->EndAddress - function->BeginAddress;
-	void* lastCall = nullptr;
-
-	for (size_t i = 0; i + 5 <= length; ++i)
+	// 7.2 的 0x800 窗口碰巧落在第 6 个效果调用上；7.3 函数布局变了，
+	// 第 7 个 call 前移进了窗口，但第 6 个才是水下马赛克对应的效果句柄。
+	// 该分支由 "mov ecx, 2Ah; call ..." (42 号条件) 守卫，在 7.2/7.3
+	// 机器码里都紧邻同一分支，用它作锚点定位对应的 DisplayEffect 调用。
+	const uint8_t* code = static_cast<const uint8_t*>(caller);
+	__try
 	{
-		uint8_t* currentByte = (uint8_t*)caller + i;
-
-		if (IsCallOpcode(currentByte))
+		for (int i = 0; i + 5 <= 0xC00; ++i)
 		{
-			void* target = Scanner::ResolveRelative(currentByte, 1, 5);
-			if (target == displayEffect)
+			if (code[i] != 0xB9 || code[i + 1] != 0x2A ||
+				code[i + 2] != 0x00 || code[i + 3] != 0x00 || code[i + 4] != 0x00)
 			{
-				lastCall = currentByte;
+				continue;
+			}
+
+			for (int j = i + 5; j < 0xC00 - 4 && j < i + 0x300; ++j)
+			{
+				if (!IsCallOpcode(const_cast<uint8_t*>(code + j)))
+					continue;
+
+				void* target = Scanner::ResolveRelative(
+					const_cast<uint8_t*>(code + j), 1, 5);
+				if (target == displayEffect)
+				{
+					return (DWORD)GetVirtualAddress((INT64)(code + j));
+				}
 			}
 		}
 	}
-
-	if (lastCall)
+	__except (EXCEPTION_EXECUTE_HANDLER)
 	{
-		return (DWORD)GetVirtualAddress((INT64)lastCall);
+		return 0;
 	}
 
 	return 0;
@@ -204,9 +214,13 @@ static DWORD FindResinListFieldOffset(LPVOID function)
     return 0;
 }
 
-// The comparison is followed by a short or near conditional branch depending on
-// the compiler's block layout. Return the branch itself for the patch.
-static void* FindDialogueCooldownJump(void* function)
+// 7.3 把对话冷却检查内联成了独立函数，并在 Skip 控制器里调用两次：
+//   call Check ; test al,al ; jz ...
+//   ...
+//   call Check ; test al,al ; jz return
+// 返回第二次调用的 call 指令地址；FastSkipTalk 会把这次调用重定向到
+// 忽略冷却时间但仍保留对话有效性检查的实现（对应 7.2 里 NOP 掉第二处 jbe）。
+static void* FindDialogueCooldownCall(void* function)
 {
     if (!function)
         return nullptr;
@@ -214,14 +228,27 @@ static void* FindDialogueCooldownJump(void* function)
     const uint8_t* code = static_cast<const uint8_t*>(function);
     __try
     {
-        for (int i = 0; i + 9 <= 0x60; ++i)
+        void* previousTarget = nullptr;
+
+        for (int i = 0; i + 11 <= 0x200; ++i)
         {
-            if (code[i] != 0x0F || code[i + 1] != 0x2E || (code[i + 2] & 0xC0) != 0x80)
+            if (code[i] != 0xE8)
                 continue;
 
-            if (code[i + 7] == 0x76 ||
-                (code[i + 7] == 0x0F && code[i + 8] == 0x86))
-                return const_cast<uint8_t*>(code + i + 7);
+            if (!(code[i + 5] == 0x84 && code[i + 6] == 0xC0 &&
+                  (code[i + 7] == 0x74 || (code[i + 7] == 0x0F && code[i + 8] == 0x84))))
+            {
+                continue;
+            }
+
+            void* target = Scanner::ResolveRelative(const_cast<uint8_t*>(code + i), 1, 5);
+            if (!target)
+                continue;
+
+            if (target == previousTarget)
+                return const_cast<uint8_t*>(code + i);
+
+            previousTarget = target;
         }
     }
     __except (EXCEPTION_EXECUTE_HANDLER)
@@ -251,16 +278,16 @@ static void ResolveOffsetsFromPatterns(HookFunctionOffsets& offsets)
     };
 
     ScanDirect(SetFovPattern,                          offsets.SetFov);
-	ScanDirect(SwitchInputDeviceToTouchScreenPattern,  offsets.TouchInput);
-	ScanDirect(SwitchInputDeviceToKeyboardPattern,     offsets.KeyboardMouseInput);
-	ScanDirect(SwitchInputDeviceToJoypadPattern,       offsets.JoypadInput);
+	ScanDirect(SwitchInputDeviceToTouchScreenPattern,  offsets.TouchInput, SwitchInputDeviceToTouchScreenPatternOversea);
+	ScanDirect(SwitchInputDeviceToKeyboardPattern,     offsets.KeyboardMouseInput, SwitchInputDeviceToKeyboardPatternOversea);
+	ScanDirect(SwitchInputDeviceToJoypadPattern,       offsets.JoypadInput, SwitchInputDeviceToJoypadPatternOversea);
     ScanDirect(SetupQuestBannerPattern,                offsets.QuestBanner, SetupQuestBannerPatternOversea);
     ScanDirect(FindGameObjectPattern,                  offsets.FindObject);
     ScanDirect(SetActivePattern,                       offsets.ObjectActive);
     ScanDirect(IsActivePattern,                        offsets.IsObjectActive);
     ScanDirect(SetUIDPattern,                          offsets.SetUid);
     ScanDirect(SetWaterMaskUIDPattern,                 offsets.SetWaterMaskUID);
-    ScanDirect(SetupPlayerProfilePagePattern,          offsets.SetupPlayerProfilePage);
+    ScanDirect(SetupPlayerProfilePagePattern,          offsets.SetupPlayerProfilePage, SetupPlayerProfilePagePatternOversea);
     ScanDirect(EventCameraMovePattern,                 offsets.CameraMove);
     ScanDirect(ShowOneDamageTextExPattern,             offsets.DamageText);
     ScanDirect(FindStringPattern,                      offsets.FindString);
@@ -311,13 +338,13 @@ static void ResolveOffsetsFromPatterns(HookFunctionOffsets& offsets)
     {
         if (auto* funcAddr = Scanner::Scan(FastSkipTalkPattern))
         {
-            if (auto* cooldownJump = FindDialogueCooldownJump(funcAddr))
+            if (auto* cooldownCall = FindDialogueCooldownCall(funcAddr))
             {
-                offsets.FastSkipTalk = (DWORD)GetVirtualAddress((INT64)cooldownJump);
+                offsets.FastSkipTalk = (DWORD)GetVirtualAddress((INT64)cooldownCall);
             }
             else
             {
-                Log("FastSkipTalk: cooldown jump not found in function - feature disabled");
+                Log("FastSkipTalk: cooldown check call not found in function - feature disabled");
             }
         }
     }
@@ -649,23 +676,70 @@ void RequestOpenCraft()
 }
 
 // ===================================================================
-// SetupHooks — create all IFunction instances, initialize, set up hooks
+// SetupHooks — create all IFeature instances, initialize, set up hooks
 // ===================================================================
+static void ResolveSpecialFeatureAddresses(const KnownGameBuild* known)
+{
+	if (known)
+	{
+		if (known->TouchAndKeyboardCallSite)
+		{
+			touchAndKeyboardCallSite = reinterpret_cast<LPVOID>(
+				reinterpret_cast<uintptr_t>(GetFunctionAddress(known->TouchAndKeyboardCallSite)));
+		}
+		if (known->InputHotSwitch)
+		{
+			inputHotSwitchPatchAddress = reinterpret_cast<LPVOID>(
+				reinterpret_cast<uintptr_t>(GetFunctionAddress(known->InputHotSwitch)));
+		}
+		if (known->ClosePageFunction)
+		{
+			inLevelClockPageClosePageFunction = reinterpret_cast<LPVOID>(
+				reinterpret_cast<uintptr_t>(GetFunctionAddress(known->ClosePageFunction)));
+		}
+		return;
+	}
+
+	touchAndKeyboardCallSite = Scanner::Scan(
+		SwitchInputDeviceToTouchAndKeyboardPattern,
+		SwitchInputDeviceToTouchAndKeyboardPatternOversea);
+	inputHotSwitchPatchAddress = Scanner::Scan(
+		InputHotSwitchPattern,
+		InputHotSwitchPatternOversea);
+	inLevelClockPageClosePageFunction = Scanner::Scan(InLevelClockPageClosePagePattern);
+}
+
 void SetupHooks()
 {
 	// Choose which offsets to use based on ProvideOffsets flag
 	HookFunctionOffsets* offsets = &g_pEnv->Offsets;
+	const KnownGameBuild* knownBuild = GetMatchedKnownBuild();
+	bool usedPreScannedOffsets = false;
 	if (!g_pEnv->ProvideOffsets)
 	{
-		ResolveOffsetsFromPatterns(*offsets);
+		if (knownBuild)
+		{
+			*offsets = *knownBuild->Offsets;
+			usedPreScannedOffsets = true;
+			Logf("Offsets: matched pre-scanned build %s; using embedded RVAs.", knownBuild->Name);
+		}
+		else
+		{
+			Log("Offsets: executable hash not matched; falling back to pattern scanning.");
+			ResolveOffsetsFromPatterns(*offsets);
+		}
 	}
 
-	ResolveCatherineOffsetsFromPatterns(*offsets);
-	ResolveLegacyPaimonMenuOffsetsFromPatterns(*offsets);
+	if (!usedPreScannedOffsets)
+	{
+		ResolveCatherineOffsetsFromPatterns(*offsets);
+		ResolveLegacyPaimonMenuOffsetsFromPatterns(*offsets);
+	}
 
 	g_pEnv->Offsets = *offsets;
+	ResolveSpecialFeatureAddresses(knownBuild);
 
-	// Create and register all IFunction instances
+	// Create and register all IFeature instances
 	// Order does not matter; each reads from g_pEnv->Offsets in Initialize()
 	g_functions.push_back(new FovOverride());
 	g_functions.push_back(new DisablePlayerPerspective());

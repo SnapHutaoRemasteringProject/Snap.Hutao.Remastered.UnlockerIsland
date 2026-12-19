@@ -4,7 +4,6 @@
 #include "../GamepadHotSwitch.h"
 #include "../Logger.h"
 #include "../hook/HookWndProc.h"
-#include "../utils/Scanner.h"
 #include "HooksShared.h"
 #include <format>
 
@@ -27,7 +26,7 @@ void GamepadHotSwitchFunc::Initialize()
 		switchInputDeviceToTouchScreen = GetFunctionAddress(g_pEnv->Offsets.TouchInput);
 	}
 
-    auto addr = Scanner::Scan(InputHotSwitchPattern, InputHotSwitchPatternOversea);
+    void* addr = inputHotSwitchPatchAddress;
     if (addr)
     {
         this->patch = new Patch(addr, hotSwitchPatchBytes, 2);

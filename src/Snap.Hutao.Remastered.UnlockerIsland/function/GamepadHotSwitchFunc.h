@@ -1,10 +1,10 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 #include "../utils/Patch.h"
 
-class GamepadHotSwitchFunc : public IFunction
+class GamepadHotSwitchFunc : public IFeature
 {
 public:
 	void Initialize() override;

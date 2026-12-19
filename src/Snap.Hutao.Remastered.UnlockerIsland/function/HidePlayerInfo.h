@@ -1,9 +1,9 @@
 #pragma once
 
-#include "IFunction.h"
+#include "IFeature.h"
 #include "FunctionType.h"
 
-class HidePlayerInfo : public IFunction
+class HidePlayerInfo : public IFeature
 {
 public:
     void Initialize() override;

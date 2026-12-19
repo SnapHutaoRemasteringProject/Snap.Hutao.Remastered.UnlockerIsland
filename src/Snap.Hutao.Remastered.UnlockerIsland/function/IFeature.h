@@ -3,10 +3,10 @@
 #include "FunctionType.h"
 #include "../framework.h"
 
-class IFunction
+class IFeature
 {
 public:
-	virtual ~IFunction() = default;
+	virtual ~IFeature() = default;
 	virtual void Initialize() = 0;
 	virtual void OnUpdate() = 0;
 	virtual void* GetHookFunction() = 0;

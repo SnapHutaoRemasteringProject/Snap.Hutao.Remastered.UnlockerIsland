@@ -40,6 +40,24 @@
     <Filter Include="源文件\function">
       <UniqueIdentifier>{3cd45d4f-7b1c-4272-977d-401eac926838}</UniqueIdentifier>
     </Filter>
+    <Filter Include="???\patterns">
+      <UniqueIdentifier>{4a1c7c3e-1a1f-4c1f-9f1a-11a2b3c4d501}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="???\patterns">
+      <UniqueIdentifier>{4a1c7c3e-1a1f-4c1f-9f1a-11a2b3c4d502}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="???\builds">
+      <UniqueIdentifier>{4a1c7c3e-1a1f-4c1f-9f1a-11a2b3c4d503}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="???\builds">
+      <UniqueIdentifier>{4a1c7c3e-1a1f-4c1f-9f1a-11a2b3c4d504}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="???\runtime">
+      <UniqueIdentifier>{4a1c7c3e-1a1f-4c1f-9f1a-11a2b3c4d505}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="???\runtime">
+      <UniqueIdentifier>{4a1c7c3e-1a1f-4c1f-9f1a-11a2b3c4d506}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="dllmain.h">
@@ -85,76 +103,73 @@
     <ClInclude Include="utils\Task.h">
       <Filter>头文件\utils</Filter>
     </ClInclude>
-    <ClInclude Include="function\IFeature.h">
+    <ClInclude Include="features\IFeature.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\FunctionType.h">
+    <ClInclude Include="features\FeatureType.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\HooksShared.h">
+<ClInclude Include="features\FovOverride.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\FovOverride.h">
+    <ClInclude Include="features\DisablePlayerPerspective.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\DisablePlayerPerspective.h">
+    <ClInclude Include="features\DisablePlayerDiveMosaic.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\DisablePlayerDiveMosaic.h">
+    <ClInclude Include="features\DisableFog.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\DisableFog.h">
+    <ClInclude Include="features\EnableSetFps.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\EnableSetFps.h">
+    <ClInclude Include="features\RemoveTeamProgress.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\RemoveTeamProgress.h">
+    <ClInclude Include="features\HideQuestBanner.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\HideQuestBanner.h">
+    <ClInclude Include="features\DisableCameraMove.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\DisableCameraMove.h">
+    <ClInclude Include="features\DisableDamageText.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\DisableDamageText.h">
+    <ClInclude Include="features\TouchMode.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\TouchMode.h">
+    <ClInclude Include="features\ResinItem.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\ResinItem.h">
+    <ClInclude Include="features\DisplayPaimon.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\DisplayPaimon.h">
+    <ClInclude Include="features\HidePlayerInfo.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\HidePlayerInfo.h">
+    <ClInclude Include="features\HideGrass.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\HideGrass.h">
+    <ClInclude Include="features\GamepadHotSwitchFunc.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\GamepadHotSwitchFunc.h">
+    <ClInclude Include="features\InLevelClockPageSpeedUp.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\InLevelClockPageSpeedUp.h">
+    <ClInclude Include="features\CombineHotkey.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\CombineHotkey.h">
+    <ClInclude Include="features\WeakMapCheck.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\WeakMapCheck.h">
+    <ClInclude Include="features\FastSkipTalk.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\FastSkipTalk.h">
+    <ClInclude Include="features\CatherineRedirect.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
-    <ClInclude Include="function\CatherineRedirect.h">
-      <Filter>头文件\function</Filter>
-    </ClInclude>
-    <ClInclude Include="function\LegacyPaimonMenu.h">
+    <ClInclude Include="features\LegacyPaimonMenu.h">
       <Filter>头文件\function</Filter>
     </ClInclude>
     <ClInclude Include="utils\Patch.h">
@@ -229,70 +244,70 @@
     <ClCompile Include="utils\UnityUtils.cpp">
       <Filter>源文件\utils</Filter>
     </ClCompile>
-    <ClCompile Include="function\IFeature.cpp">
+    <ClCompile Include="features\IFeature.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\FovOverride.cpp">
+    <ClCompile Include="features\FovOverride.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\DisablePlayerPerspective.cpp">
+    <ClCompile Include="features\DisablePlayerPerspective.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\DisablePlayerDiveMosaic.cpp">
+    <ClCompile Include="features\DisablePlayerDiveMosaic.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\DisableFog.cpp">
+    <ClCompile Include="features\DisableFog.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\EnableSetFps.cpp">
+    <ClCompile Include="features\EnableSetFps.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\RemoveTeamProgress.cpp">
+    <ClCompile Include="features\RemoveTeamProgress.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\HideQuestBanner.cpp">
+    <ClCompile Include="features\HideQuestBanner.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\DisableCameraMove.cpp">
+    <ClCompile Include="features\DisableCameraMove.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\DisableDamageText.cpp">
+    <ClCompile Include="features\DisableDamageText.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\TouchMode.cpp">
+    <ClCompile Include="features\TouchMode.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\ResinItem.cpp">
+    <ClCompile Include="features\ResinItem.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\DisplayPaimon.cpp">
+    <ClCompile Include="features\DisplayPaimon.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\HidePlayerInfo.cpp">
+    <ClCompile Include="features\HidePlayerInfo.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\HideGrass.cpp">
+    <ClCompile Include="features\HideGrass.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\GamepadHotSwitchFunc.cpp">
+    <ClCompile Include="features\GamepadHotSwitchFunc.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\InLevelClockPageSpeedUp.cpp">
+    <ClCompile Include="features\InLevelClockPageSpeedUp.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\CombineHotkey.cpp">
+    <ClCompile Include="features\CombineHotkey.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\WeakMapCheck.cpp">
+    <ClCompile Include="features\WeakMapCheck.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\FastSkipTalk.cpp">
+    <ClCompile Include="features\FastSkipTalk.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\CatherineRedirect.cpp">
+    <ClCompile Include="features\CatherineRedirect.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
-    <ClCompile Include="function\LegacyPaimonMenu.cpp">
+    <ClCompile Include="features\LegacyPaimonMenu.cpp">
       <Filter>源文件\function</Filter>
     </ClCompile>
     <ClCompile Include="utils\Patch.cpp">
@@ -300,6 +315,36 @@
     </ClCompile>
     <ClCompile Include="utils\Scanner.cpp">
       <Filter>源文件\utils</Filter>
+    </ClCompile>
+    <ClInclude Include="patterns\Patterns.h">
+      <Filter>???\patterns</Filter>
+    </ClInclude>
+    <ClInclude Include="builds\KnownBuilds.h">
+      <Filter>???\builds</Filter>
+    </ClInclude>
+    <ClInclude Include="runtime\RuntimeContext.h">
+      <Filter>???\runtime</Filter>
+    </ClInclude>
+    <ClInclude Include="hook\FeatureRegistry.h">
+      <Filter>???\hook</Filter>
+    </ClInclude>
+    <ClInclude Include="hook\CoreHooks.h">
+      <Filter>???\hook</Filter>
+    </ClInclude>
+    <ClCompile Include="patterns\Patterns.cpp">
+      <Filter>???\patterns</Filter>
+    </ClCompile>
+    <ClCompile Include="builds\KnownBuilds.cpp">
+      <Filter>???\builds</Filter>
+    </ClCompile>
+    <ClCompile Include="runtime\RuntimeContext.cpp">
+      <Filter>???\runtime</Filter>
+    </ClCompile>
+    <ClCompile Include="hook\FeatureRegistry.cpp">
+      <Filter>???\hook</Filter>
+    </ClCompile>
+    <ClCompile Include="hook\CoreHooks.cpp">
+      <Filter>???\hook</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

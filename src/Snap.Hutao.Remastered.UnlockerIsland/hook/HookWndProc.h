@@ -11,9 +11,6 @@ LRESULT CALLBACK WindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 void HandleSwitchToGamepad();
 void HandleSwitchToKeyboardMouse();
 
-extern LPVOID switchInputDeviceToTouchScreen;
-extern LPVOID switchInputDeviceToJoypad;
-
 bool InstallWindowSubclass();
 bool RemoveWindowSubclass();
 void SetUnityMainWindow(HWND hWnd);

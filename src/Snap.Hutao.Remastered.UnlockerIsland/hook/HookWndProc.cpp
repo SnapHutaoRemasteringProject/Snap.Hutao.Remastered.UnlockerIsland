@@ -1,6 +1,6 @@
 #include "HookWndProc.h"
 #include "Hooks.h"
-#include "../function/HooksShared.h"
+#include "../runtime/RuntimeContext.h"
 #include "../GamepadHotSwitch.h"
 #include "../Logger.h"
 #include <commctrl.h>
@@ -61,11 +61,11 @@ LRESULT CALLBACK WindowSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM 
 
 void HandleSwitchToGamepad()
 {
-    if (switchInputDeviceToJoypad)
+    if (g_runtime.switchInputDeviceToJoypad)
     {
         __try
         {
-            reinterpret_cast<void(*)(void*)>(switchInputDeviceToJoypad)(nullptr);
+            reinterpret_cast<void(*)(void*)>(g_runtime.switchInputDeviceToJoypad)(nullptr);
         }
         __except (EXCEPTION_EXECUTE_HANDLER)
         {
@@ -73,17 +73,17 @@ void HandleSwitchToGamepad()
     }
     else
     {
-        Log("[HookWndProc] switchInputDeviceToJoypad function not available");
+        Log("[HookWndProc] g_runtime.switchInputDeviceToJoypad function not available");
     }
 }
 
 void HandleSwitchToKeyboardMouse()
 {
-    if (switchInputDeviceToKeyboardMouse)
+    if (g_runtime.switchInputDeviceToKeyboardMouse)
     {
         __try
         {
-            reinterpret_cast<void(*)(void*)>(switchInputDeviceToKeyboardMouse)(nullptr);
+            reinterpret_cast<void(*)(void*)>(g_runtime.switchInputDeviceToKeyboardMouse)(nullptr);
         }
         __except (EXCEPTION_EXECUTE_HANDLER)
         {
@@ -91,7 +91,7 @@ void HandleSwitchToKeyboardMouse()
     }
     else
     {
-        Log("[HookWndProc] switchInputDeviceToKeyboardMouse function not available");
+        Log("[HookWndProc] g_runtime.switchInputDeviceToKeyboardMouse function not available");
     }
 }
  

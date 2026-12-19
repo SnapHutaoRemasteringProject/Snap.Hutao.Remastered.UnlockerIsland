@@ -1,143 +1,17 @@
 ﻿#include "Hooks.h"
+#include "CoreHooks.h"
+#include "FeatureRegistry.h"
 
 #include "../framework.h"
-#include "../function/HooksShared.h"
-#include "../function/FovOverride.h"
-#include "../function/DisablePlayerPerspective.h"
-#include "../function/DisablePlayerDiveMosaic.h"
-#include "../function/DisableFog.h"
-#include "../function/EnableSetFps.h"
-#include "../function/RemoveTeamProgress.h"
-#include "../function/HideQuestBanner.h"
-#include "../function/DisableCameraMove.h"
-#include "../function/DisableDamageText.h"
-#include "../function/TouchMode.h"
-#include "../function/ResinItem.h"
-#include "../function/DisplayPaimon.h"
-#include "../function/HidePlayerInfo.h"
-#include "../function/HideGrass.h"
-#include "../function/GamepadHotSwitchFunc.h"
-#include "../function/InLevelClockPageSpeedUp.h"
-#include "../function/CombineHotkey.h"
-#include "../function/WeakMapCheck.h"
-#include "../function/FastSkipTalk.h"
-#include "../function/CatherineRedirect.h"
-#include "../function/LegacyPaimonMenu.h"
-
-#include "../BeyondResist.h"
-#include "../utils/Task.h"
+#include "../runtime/RuntimeContext.h"
+#include "../patterns/Patterns.h"
+#include "../builds/KnownBuilds.h"
 #include "../utils/Scanner.h"
-#include "../utils/UnityUtils.h"
 #include "../Logger.h"
-#include "../hook/HookWndProc.h"
 
-#include <vector>
 #include <cstring>
 #include <cstdint>
 #include <Windows.h>
-
-// Offsets are defined in Constants.cpp (g_ChinaOffsets / g_OverseaOffsets)
-
-// ===================================================================
-// Shared globals (defined here, declared extern in HooksShared.h)
-// ===================================================================
-
-// Core utilities
-LPVOID findString = nullptr;
-LPVOID findGameObject = nullptr;
-LPVOID setActive = nullptr;
-LPVOID getActive = nullptr;
-LPVOID getName = nullptr;
-
-// Input switching
-LPVOID switchInputDeviceToTouchScreen = nullptr;
-LPVOID switchInputDeviceToKeyboardMouse = nullptr;
-LPVOID switchInputDeviceToJoypad = nullptr;
-LPVOID touchAndKeyboardCallSite = nullptr;
-LPVOID inputHotSwitchPatchAddress = nullptr;
-
-// Craft / Combine
-LPVOID craftEntryPartner = nullptr;
-LPVOID checkCanOpenMap = nullptr;
-
-// Team
-LPVOID checkCanEnter = nullptr;
-LPVOID openTeamPageAccordingly = nullptr;
-
-// Paimon display
-LPVOID avatarPaimonAppear = nullptr;
-
-// InLevelClockPage
-LPVOID inLevelClockPageCloseButtonClicked = nullptr;
-LPVOID inLevelClockPageClosePageFunction = nullptr;
-
-// State flags
-bool gameUpdateInit = false;
-bool isResistedLastFrame = false;
-
-// Craft menu request flag
-bool requestOpenCraft = false;
-
-// ===================================================================
-// Original trampolines (set by MH_CreateHook in function Initialize())
-// ===================================================================
-LPVOID originalGetFrameCount = nullptr;
-LPVOID originalSetFov = nullptr;
-LPVOID originalPlayerPerspective = nullptr;
-LPVOID originalPlayerDiveMosaic = nullptr;
-LPVOID originalSetupQuestBanner = nullptr;
-LPVOID originalEventCameraMove = nullptr;
-LPVOID originalShowOneDamageTextEx = nullptr;
-LPVOID originalCraftEntry = nullptr;
-LPVOID originalCheckCanOpenMap = nullptr;
-LPVOID originalOpenTeam = nullptr;
-LPVOID originalSetUID = nullptr;
-LPVOID originalSetActive = nullptr;
-LPVOID originalSetupResinList = nullptr;
-LPVOID originalInLevelClockPageOkButtonClicked = nullptr;
-LPVOID originalGameUpdate = nullptr;
-LPVOID originalSetWaterMaskUID = nullptr;
-LPVOID originalSetupPlayerProfilePage = nullptr;
-LPVOID originalAvatarPaimonDisappear = nullptr;
-
-// Non-hooked call targets
-LPVOID setFrameCount = nullptr;
-LPVOID fnDisplayFog = nullptr;
-
-// Catherine redirect（定义在这里，声明在 function/HooksShared.h）
-LPVOID catherineOpenDialog = nullptr;
-LPVOID explorationPageEntry = nullptr;
-LPVOID originalCatherineEntry = nullptr;
-LPVOID originalCatherineDialogCtor = nullptr;
-
-// Legacy Paimon menu（定义在这里，声明在 function/HooksShared.h）
-LPVOID originalSetupPaimonConfig = nullptr;
-
-// ===================================================================
-// Function registry & dispatch
-// ===================================================================
-static std::vector<IFeature*> g_functions;
-
-typedef void (*SetFovFn)(void*, float);
-typedef void (*UpdateFn)(void*);
-typedef void (*SetUidFn)(void*, uint32_t);
-typedef void (*SetWaterMaskUIDFn)(void*, Il2CppString*, bool);
-
-static void DispatchUpdate()
-{
-	bool isResisted = CheckResistInBeyd();
-
-	isResistedLastFrame = isResisted;
-
-	// Dispatch OnUpdate to all registered functions
-	for (auto* func : g_functions)
-	{
-		if (func->IsEnabled())
-		{
-			func->OnUpdate();
-		}
-	}
-}
 
 DWORD ScanPlayerDiveMosaic()
 {
@@ -585,227 +459,169 @@ static void ResolveLegacyPaimonMenuOffsetsFromPatterns(HookFunctionOffsets& offs
 	offsets.UIEntryConfigEntryConfigs = entryConfigs;
 }
 
+// ===================================================================
+// Runtime context population
+// ===================================================================
 
-// ===================================================================
-// Master SetFov hook — also serves as the main per-frame dispatch
-// ===================================================================
-static void MasterHookSetFov(void* a1, float changeFovValue)
+static LPVOID OffsetToAddress(DWORD offset)
 {
-	if (!gameUpdateInit)
-	{
-		gameUpdateInit = true;
-	}
-
-	DispatchUpdate();
-
-	// FOV override (must be done here because it modifies the parameter)
-	if (changeFovValue > 30.0f && g_pEnv->EnableSetFov && !CheckResistInBeyd())
-	{
-		changeFovValue = g_pEnv->FieldOfView;
-	}
-
-	if (originalSetFov)
-	{
-		SetFovFn original = (SetFovFn)originalSetFov;
-		original(a1, changeFovValue);
-	}
+    if (!offset)
+        return nullptr;
+    return reinterpret_cast<LPVOID>(
+        reinterpret_cast<uintptr_t>(GetFunctionAddress(offset)));
 }
 
-// ===================================================================
-// GameUpdate hook — Task ticking + resist monitoring
-// ===================================================================
-static void HookGameUpdate(void* pThis)
+static void ResolveRuntimeContext(const HookFunctionOffsets& offsets)
 {
-	bool isResisted = CheckResistInBeyd();
+    g_runtime.findString = OffsetToAddress(offsets.FindString);
+    g_runtime.findGameObject = OffsetToAddress(offsets.FindObject);
+    g_runtime.setActive = OffsetToAddress(offsets.ObjectActive);
+    g_runtime.getActive = OffsetToAddress(offsets.IsObjectActive);
+    g_runtime.getName = OffsetToAddress(offsets.GetName);
 
-	isResistedLastFrame = isResisted;
+    g_runtime.switchInputDeviceToTouchScreen = OffsetToAddress(offsets.TouchInput);
+    g_runtime.switchInputDeviceToKeyboardMouse = OffsetToAddress(offsets.KeyboardMouseInput);
+    g_runtime.switchInputDeviceToJoypad = OffsetToAddress(offsets.JoypadInput);
 
-	if (!GetUnityMainWindow())
-	{
-		InitializeWndProcHooks();
-	}
+    g_runtime.craftEntryPartner = OffsetToAddress(offsets.CombineEntryPartner);
+    g_runtime.craftEntryAddress = OffsetToAddress(offsets.CombineEntry);
+    g_runtime.checkCanOpenMap = OffsetToAddress(offsets.CheckCanOpenMap);
+    g_runtime.checkCanOpenMapAddress = OffsetToAddress(offsets.CheckCanOpenMap);
+    g_runtime.checkCanEnter = OffsetToAddress(offsets.CheckEnter);
+    g_runtime.openTeamPageAccordingly = OffsetToAddress(offsets.OpenTeamAdvanced);
+    g_runtime.openTeamAddress = OffsetToAddress(offsets.OpenTeam);
 
-	Task::Tick();
+    g_runtime.avatarPaimonAppear = OffsetToAddress(offsets.AvatarPaimonAppear);
+    g_runtime.avatarPaimonDisappearAddress = OffsetToAddress(offsets.AvatarPaimonDisappear);
 
-	if (originalGameUpdate)
-	{
-		UpdateFn original = (UpdateFn)originalGameUpdate;
-		original(pThis);
-	}
+    g_runtime.inLevelClockPageCloseButtonClicked = OffsetToAddress(offsets.InLevelClockPageCloseButtonClicked);
+    g_runtime.inLevelClockPageOkButtonClickedAddress = OffsetToAddress(offsets.InLevelClockPageOkButtonClicked);
+
+    g_runtime.setupQuestBannerAddress = OffsetToAddress(offsets.QuestBanner);
+    g_runtime.setupPlayerProfilePageAddress = OffsetToAddress(offsets.SetupPlayerProfilePage);
+    g_runtime.eventCameraMoveAddress = OffsetToAddress(offsets.CameraMove);
+    g_runtime.showOneDamageTextExAddress = OffsetToAddress(offsets.DamageText);
+    g_runtime.setupResinListAddress = OffsetToAddress(offsets.SetupResinList);
+    g_runtime.getFrameCountAddress = OffsetToAddress(offsets.GetFps);
+    g_runtime.playerPerspectiveAddress = OffsetToAddress(offsets.PlayerPerspective);
+    g_runtime.setupPaimonConfigAddress = OffsetToAddress(offsets.SetupPaimonConfig);
+
+    g_runtime.catherineEntryAddress = OffsetToAddress(offsets.CatherineEntry);
+    g_runtime.catherineOpenDialog = OffsetToAddress(offsets.CatherineOpenDialog);
+    g_runtime.catherineDialogCtorAddress = OffsetToAddress(offsets.CatherineDialogCtor);
+    g_runtime.explorationPageEntry = OffsetToAddress(offsets.ExplorationEntry);
+
+    g_runtime.fastSkipTalkCallSite = OffsetToAddress(offsets.FastSkipTalk);
+    g_runtime.playerDiveMosaicCallSite = OffsetToAddress(offsets.PlayerDiveMosaic);
+
+    g_runtime.setFrameCount = OffsetToAddress(offsets.SetFps);
+    g_runtime.fnDisplayFog = OffsetToAddress(offsets.SetFog);
+
+    g_runtime.resinListFieldOffset = offsets.ResinList;
+    g_runtime.uiEntryConfigStaticBlock = offsets.UIEntryConfigStaticBlock;
+    g_runtime.uiEntryConfigStaticField = offsets.UIEntryConfigStaticField;
+    g_runtime.uiEntryConfigEntryConfigs = offsets.UIEntryConfigEntryConfigs;
 }
 
-// ===================================================================
-// SetUID hook — capture UID from game
-// ===================================================================
-static void HookSetUID(void* pThis, uint32_t uid)
-{
-	g_pEnv->Uid = uid;
-
-	if (originalSetUID)
-	{
-		SetUidFn original = (SetUidFn)originalSetUID;
-		original(pThis, uid);
-	}
-}
-
-// ===================================================================
-// SetWaterMaskUID hook — string-driven resist detection
-// ===================================================================
-static void HookSetWaterMaskUID(void* pThis, Il2CppString* text, bool flag)
-{
-	// Run even when text is null: exiting 千星奇域 may clear the watermark
-	// UID (null), which must also lift the resist state.
-	CacheResistState(text);
-
-	if (originalSetWaterMaskUID)
-	{
-		SetWaterMaskUIDFn original = (SetWaterMaskUIDFn)originalSetWaterMaskUID;
-		original(pThis, text, flag);
-	}
-
-	// Hide the watermark UID object after it has been (re)set.
-	HidePlayerInfo::HideUidWatermark();
-}
-
-// ===================================================================
-// Public API
-// ===================================================================
-void RequestOpenCraft()
-{
-	requestOpenCraft = true;
-}
-
-// ===================================================================
-// SetupHooks — create all IFeature instances, initialize, set up hooks
-// ===================================================================
 static void ResolveSpecialFeatureAddresses(const KnownGameBuild* known)
 {
-	if (known)
-	{
-		if (known->TouchAndKeyboardCallSite)
-		{
-			touchAndKeyboardCallSite = reinterpret_cast<LPVOID>(
-				reinterpret_cast<uintptr_t>(GetFunctionAddress(known->TouchAndKeyboardCallSite)));
-		}
-		if (known->InputHotSwitch)
-		{
-			inputHotSwitchPatchAddress = reinterpret_cast<LPVOID>(
-				reinterpret_cast<uintptr_t>(GetFunctionAddress(known->InputHotSwitch)));
-		}
-		if (known->ClosePageFunction)
-		{
-			inLevelClockPageClosePageFunction = reinterpret_cast<LPVOID>(
-				reinterpret_cast<uintptr_t>(GetFunctionAddress(known->ClosePageFunction)));
-		}
-		return;
-	}
+    if (known)
+    {
+        if (known->TouchAndKeyboardCallSite)
+        {
+            g_runtime.touchAndKeyboardCallSite = OffsetToAddress(known->TouchAndKeyboardCallSite);
+        }
+        if (known->InputHotSwitch)
+        {
+            g_runtime.inputHotSwitchPatchAddress = OffsetToAddress(known->InputHotSwitch);
+        }
+        if (known->ClosePageFunction)
+        {
+            g_runtime.inLevelClockPageClosePageFunction = OffsetToAddress(known->ClosePageFunction);
+        }
+        return;
+    }
 
-	touchAndKeyboardCallSite = Scanner::Scan(
-		SwitchInputDeviceToTouchAndKeyboardPattern,
-		SwitchInputDeviceToTouchAndKeyboardPatternOversea);
-	inputHotSwitchPatchAddress = Scanner::Scan(
-		InputHotSwitchPattern,
-		InputHotSwitchPatternOversea);
-	inLevelClockPageClosePageFunction = Scanner::Scan(InLevelClockPageClosePagePattern);
+    g_runtime.touchAndKeyboardCallSite = Scanner::Scan(
+        SwitchInputDeviceToTouchAndKeyboardPattern,
+        SwitchInputDeviceToTouchAndKeyboardPatternOversea);
+    g_runtime.inputHotSwitchPatchAddress = Scanner::Scan(
+        InputHotSwitchPattern,
+        InputHotSwitchPatternOversea);
+    g_runtime.inLevelClockPageClosePageFunction = Scanner::Scan(InLevelClockPageClosePagePattern);
 }
 
 void SetupHooks()
 {
-	// Choose which offsets to use based on ProvideOffsets flag
-	HookFunctionOffsets* offsets = &g_pEnv->Offsets;
-	const KnownGameBuild* knownBuild = GetMatchedKnownBuild();
-	bool usedPreScannedOffsets = false;
-	if (!g_pEnv->ProvideOffsets)
-	{
-		if (knownBuild)
-		{
-			*offsets = *knownBuild->Offsets;
-			usedPreScannedOffsets = true;
-			Logf("Offsets: matched pre-scanned build %s; using embedded RVAs.", knownBuild->Name);
-		}
-		else
-		{
-			Log("Offsets: executable hash not matched; falling back to pattern scanning.");
-			ResolveOffsetsFromPatterns(*offsets);
-		}
-	}
+    // Choose which offsets to use based on ProvideOffsets flag
+    HookFunctionOffsets* offsets = &g_pEnv->Offsets;
+    const KnownGameBuild* knownBuild = GetMatchedKnownBuild();
+    bool usedPreScannedOffsets = false;
+    if (!g_pEnv->ProvideOffsets)
+    {
+        if (knownBuild)
+        {
+            *offsets = *knownBuild->Offsets;
+            usedPreScannedOffsets = true;
+            Logf("Offsets: matched pre-scanned build %s; using embedded RVAs.", knownBuild->Name);
+        }
+        else
+        {
+            Log("Offsets: executable hash not matched; falling back to pattern scanning.");
+            ResolveOffsetsFromPatterns(*offsets);
+        }
+    }
 
-	if (!usedPreScannedOffsets)
-	{
-		ResolveCatherineOffsetsFromPatterns(*offsets);
-		ResolveLegacyPaimonMenuOffsetsFromPatterns(*offsets);
-	}
+    if (!usedPreScannedOffsets)
+    {
+        ResolveCatherineOffsetsFromPatterns(*offsets);
+        ResolveLegacyPaimonMenuOffsetsFromPatterns(*offsets);
+    }
 
-	g_pEnv->Offsets = *offsets;
-	ResolveSpecialFeatureAddresses(knownBuild);
+    g_pEnv->Offsets = *offsets;
+    ResolveRuntimeContext(*offsets);
+    ResolveSpecialFeatureAddresses(knownBuild);
 
-	// Create and register all IFeature instances
-	// Order does not matter; each reads from g_pEnv->Offsets in Initialize()
-	g_functions.push_back(new FovOverride());
-	g_functions.push_back(new DisablePlayerPerspective());
-	g_functions.push_back(new DisablePlayerDiveMosaic());
-	g_functions.push_back(new DisableFog());
-	g_functions.push_back(new EnableSetFps());
-	g_functions.push_back(new RemoveTeamProgress());
-	g_functions.push_back(new HideQuestBanner());
-	g_functions.push_back(new DisableCameraMove());
-	g_functions.push_back(new DisableDamageText());
-	g_functions.push_back(new TouchMode());
-	g_functions.push_back(new ResinItem());
-	g_functions.push_back(new DisplayPaimon());
-	g_functions.push_back(new HidePlayerInfo());
-	g_functions.push_back(new HideGrass());
-	g_functions.push_back(new GamepadHotSwitchFunc());
-	g_functions.push_back(new InLevelClockPageSpeedUp());
-	g_functions.push_back(new CombineHotkey());
-	g_functions.push_back(new WeakMapCheck());
-	g_functions.push_back(new FastSkipTalk());
-	g_functions.push_back(new CatherineRedirect());
-	g_functions.push_back(new LegacyPaimonMenu());
+    RegisterBuiltInFeatures();
+    InitializeRegisteredFeatures();
 
-	// Initialize all functions (resolves offsets, creates MinHook hooks)
-	for (auto* func : g_functions)
-	{
-		func->Initialize();
-	}
+    // Set up the master SetFov dispatch hook
+    if (offsets->SetFov)
+    {
+        LPVOID changeFovAddr = GetFunctionAddress(offsets->SetFov);
+        if (changeFovAddr)
+        {
+            MH_CreateHook(changeFovAddr, MasterHookSetFov, &g_runtime.originalSetFov);
+        }
+    }
 
-	// Set up the master SetFov dispatch hook
-	if (offsets->SetFov)
-	{
-		LPVOID changeFovAddr = GetFunctionAddress(offsets->SetFov);
-		if (changeFovAddr)
-		{
-			MH_CreateHook(changeFovAddr, MasterHookSetFov, &originalSetFov);
-		}
-	}
+    // Set up the SetUID hook
+    if (offsets->SetUid)
+    {
+        LPVOID setUIDAddr = GetFunctionAddress(offsets->SetUid);
+        if (setUIDAddr)
+        {
+            MH_CreateHook(setUIDAddr, HookSetUID, &g_runtime.originalSetUID);
+        }
+    }
 
-	// Set up the SetUID hook
-	if (offsets->SetUid)
-	{
-		LPVOID setUIDAddr = GetFunctionAddress(offsets->SetUid);
-		if (setUIDAddr)
-		{
-			MH_CreateHook(setUIDAddr, HookSetUID, &originalSetUID);
-		}
-	}
+    // Set up the GameUpdate hook
+    if (offsets->GameUpdate)
+    {
+        LPVOID gameUpdateAddr = GetFunctionAddress(offsets->GameUpdate);
+        if (gameUpdateAddr)
+        {
+            MH_CreateHook(gameUpdateAddr, HookGameUpdate, &g_runtime.originalGameUpdate);
+        }
+    }
 
-	// Set up the GameUpdate hook
-	if (offsets->GameUpdate)
-	{
-		LPVOID gameUpdateAddr = GetFunctionAddress(offsets->GameUpdate);
-		if (gameUpdateAddr)
-		{
-			MH_CreateHook(gameUpdateAddr, HookGameUpdate, &originalGameUpdate);
-		}
-	}
-
-	// Set up the SetWaterMaskUID hook (string-driven resist detection)
-	if (offsets->SetWaterMaskUID)
-	{
-		LPVOID setWaterMaskUIDAddr = GetFunctionAddress(offsets->SetWaterMaskUID);
-		if (setWaterMaskUIDAddr)
-		{
-			MH_CreateHook(setWaterMaskUIDAddr, HookSetWaterMaskUID, &originalSetWaterMaskUID);
-		}
-	}
+    // Set up the SetWaterMaskUID hook (string-driven resist detection)
+    if (offsets->SetWaterMaskUID)
+    {
+        LPVOID setWaterMaskUIDAddr = GetFunctionAddress(offsets->SetWaterMaskUID);
+        if (setWaterMaskUIDAddr)
+        {
+            MH_CreateHook(setWaterMaskUIDAddr, HookSetWaterMaskUID, &g_runtime.originalSetWaterMaskUID);
+        }
+    }
 }

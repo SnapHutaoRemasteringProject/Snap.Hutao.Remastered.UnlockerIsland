@@ -38,19 +38,18 @@ $msbuild = Join-Path $vs "MSBuild\Current\Bin\MSBuild.exe"
 
 ### IFeature 架构
 
-`hook/Hooks.cpp` 按功能拆分：每个 `FunctionType` 对应 `function/` 下一个 `IFeature` 子类（`Initialize` / `OnUpdate` / `GetHookFunction` / `IsEnabled` / `SetEnabled` / `GetFunctionType`）。
+`features/` 下按功能拆分：每个 `FeatureType` 对应一个 `IFeature` 子类（`Initialize` / `OnUpdate` / `GetHookFunction` / `IsEnabled` / `SetEnabled` / `GetFeatureType`）。`hook/FeatureRegistry.cpp` 负责注册和每帧分发，`hook/CoreHooks.cpp` 放核心 hook 回调。
 
-- `SetupHooks()`：选择偏移来源（`g_pEnv->ProvideOffsets` 为真用运行时提供的 `g_pEnv->Offsets`，否则用硬编码表）→ 创建所有 IFeature 实例 → 逐个 `Initialize()`（解析自身偏移 + `MH_CreateHook`）→ 挂主钩子（SetFov / SetUID / GameUpdate）。
-- `MasterHookSetFov`：每帧先 `DispatchUpdate()` 再执行 FOV 覆写，是主分发生。
-- `DispatchUpdate()`：`CheckResistInBeyd()` → 2000ms 限频 `CacheResistState()` → 遍历所有启用 IFeature 的 `OnUpdate()`。
-- 共享全局变量（`findString`、`findGameObject`、`setActive` 等函数指针 + `originalSetFov` 等 trampoline）**定义在 Hooks.cpp，声明在 `function/HooksShared.h`**。新增 hook 的 trampoline 要在这里声明 + 在 Hooks.cpp 定义。
+- `SetupHooks()`：选择偏移来源（`g_pEnv->ProvideOffsets` 为真用运行时提供的 `g_pEnv->Offsets`；否则检查 exe SHA-256，命中 `builds/KnownBuilds.cpp` 的 7.3 预扫描表就直接使用，不匹配才走 `hook/Hooks.cpp` 的特征码扫描）→ 填充 `runtime/RuntimeContext` 的 `g_runtime` → 创建所有 IFeature 实例 → 逐个 `Initialize()` → 挂主钩子（SetFov / SetUID / GameUpdate）。
+- `MasterHookSetFov` / `HookGameUpdate` / `HookSetUID` / `HookSetWaterMaskUID`：位于 `hook/CoreHooks.cpp`。
+- `DispatchFeatureUpdate()`：`CheckResistInBeyd()` → 遍历所有启用 IFeature 的 `OnUpdate()`（位于 `hook/FeatureRegistry.cpp`）。
+- 所有已解析的函数指针、hook 目标地址、字段偏移、trampoline 和共享状态统一放在 `runtime/RuntimeContext.h` 的 `g_runtime`，由 `Hooks.cpp` 集中填充；功能实现只读 `g_runtime`，不再直接读 `g_pEnv->Offsets`。
 
 ### 偏移
 
 - 结构定义在 `HookFunctionOffsets.h`。
-- 硬编码国服/外服两张偏移表 `g_ChinaOffsets` / `g_OverseaOffsets` 在 `Constants.cpp`。`GetFunctionAddress(offset)`（`utils/MemoryUtils.cpp`）= `g_hModule + offset`，模块名优先 YuanShen.exe 再 GenshinImpact.exe。
-- **`Constants.cpp` 里的 pattern 字符串（`*Pattern`）是死代码**：当前没有任何特征码扫描器使用它们，偏移全部是硬编码 RVA。别花时间找扫描逻辑。
-- 游戏更新（如 7.0 适配）时只需更新两张偏移表；国服/外服偏移不同。
+- 预扫描的国服/外服 7.3 偏移表 `g_ChinaOffsets` / `g_OverseaOffsets`、exe SHA-256 与特殊 RVA 在 `builds/KnownBuilds.cpp`；命中时直接使用内嵌 RVA，hash 不匹配时自动回退到 `hook/Hooks.cpp` 的特征码扫描。`GetFunctionAddress(offset)`（`utils/MemoryUtils.cpp`）= `g_hModule + offset`，模块名优先 YuanShen.exe 再 GenshinImpact.exe。
+- 所有特征码字符串集中在 `patterns/Patterns.cpp/.h`；**所有 `Scanner::Scan` 调用只允许出现在 `hook/Hooks.cpp`**。`Constants.cpp` 只保留 UI 路径、白名单和颜色常量。
 
 ### 千星奇域 resist 检测
 
@@ -58,10 +57,10 @@ $msbuild = Join-Path $vs "MSBuild\Current\Bin\MSBuild.exe"
 
 ## 新增一个功能（checklist）
 
-1. `HookFunctionOffsets.h` 加偏移字段 + `Constants.cpp` 两张表赋值（或依赖 `ProvideOffsets`）。
-2. `function/Xxx.h/.cpp` 实现 `IFeature`：`Initialize()` 里 `GetFunctionAddress(offset)` + `MH_CreateHook`；若需要原始 trampoline，在 `HooksShared.h` 声明、`Hooks.cpp` 定义。
-3. `function/FunctionType.h` 加枚举值。
-4. `SetupHooks()` 里 `new Xxx()` 注册。
+1. `HookFunctionOffsets.h` 加偏移字段 + `builds/KnownBuilds.cpp` 更新两张预扫描表（或依赖 `ProvideOffsets`/回退扫描）。
+2. `features/Xxx.h/.cpp` 实现 `IFeature`：`Initialize()` 直接使用 `g_runtime` 中的地址 + `MH_CreateHook`；若需要原始 trampoline，在 `runtime/RuntimeContext.h` 加字段并写入 `g_runtime`。需要特征码扫描时在 `patterns/Patterns.cpp` 加 pattern，扫描逻辑放在 `hook/Hooks.cpp`。
+3. `features/FeatureType.h` 加枚举值。
+4. `hook/FeatureRegistry.cpp` 里 `new Xxx()` 注册。
 5. 如需外部开关：改 `HookEnvironment.h`（**注意 ABI 约束**，同步外部 Provider + Test）。
 6. 新 .h/.cpp 注册进 `.vcxproj` 和 `.vcxproj.filters`，改完跑 solution 同步脚本。
 

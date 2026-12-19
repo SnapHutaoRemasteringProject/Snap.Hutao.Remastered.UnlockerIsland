@@ -1,7 +1,6 @@
-﻿#pragma once
+#pragma once
 #include <string>
 #include <list>
-#include "HookFunctionOffsets.h"
 
 extern std::list<std::wstring> GrassPrefix;
 extern std::list<std::wstring> BeyondWhiteList;
@@ -83,21 +82,3 @@ extern std::string CatherineDialogCtorPattern;
 extern std::string ExplorationEntryPattern;
 extern std::string CatherineDialogCtorPatternOversea;
 extern std::string ExplorationEntryPatternOversea;
-
-// Hardcoded offsets (used when game does not provide offsets via shared memory)
-extern HookFunctionOffsets g_ChinaOffsets;
-extern HookFunctionOffsets g_OverseaOffsets;
-
-struct KnownGameBuild
-{
-    const char* Name;
-    const char* Sha256;
-    const HookFunctionOffsets* Offsets;
-    DWORD TouchAndKeyboardCallSite;
-    DWORD InputHotSwitch;
-    DWORD ClosePageFunction;
-};
-
-// Returns the pre-scanned offset table when the running game executable's
-// SHA-256 matches a known build; returns nullptr when pattern scanning is needed.
-const KnownGameBuild* GetMatchedKnownBuild();

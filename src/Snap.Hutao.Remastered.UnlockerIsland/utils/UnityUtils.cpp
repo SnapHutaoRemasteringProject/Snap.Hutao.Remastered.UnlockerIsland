@@ -1,5 +1,5 @@
 #include "UnityUtils.h"
-#include "../function/HooksShared.h"
+#include "../runtime/RuntimeContext.h"
 
 typedef Il2CppString* (*FindStringFn)(const char*);
 typedef void* (*FindGameObjectFn)(void*);
@@ -36,18 +36,18 @@ void SwitchInputDevice(void* function, MoleMole::DeviceType device)
 
 void* FindGameObject(const char* name)
 {
-    if (!findString || !findGameObject)
+    if (!g_runtime.findString || !g_runtime.findGameObject)
     {
         return nullptr;
     }
 
-    FindStringFn findStringFunc = (FindStringFn)findString;
+    FindStringFn findStringFunc = (FindStringFn)g_runtime.findString;
     void* strObj = findStringFunc(name);
     if (!strObj)
     {
         return nullptr;
     }
 
-    FindGameObjectFn findGameObjectFunc = (FindGameObjectFn)findGameObject;
+    FindGameObjectFn findGameObjectFunc = (FindGameObjectFn)g_runtime.findGameObject;
     return findGameObjectFunc(strObj);
 }

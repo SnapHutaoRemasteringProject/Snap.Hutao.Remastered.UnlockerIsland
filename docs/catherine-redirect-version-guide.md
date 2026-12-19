@@ -1,7 +1,7 @@
 # 凯瑟琳重定向 —— 版本适配指南
 
 > 面向"游戏版本更新后怎么把特征码换掉"的操作手册。以 7.1 为已验证基线、7.0 为反面案例。
-> 相关代码：`src/Snap.Hutao.Remastered.UnlockerIsland/function/CatherineRedirect.*`、
+> 相关代码：`src/Snap.Hutao.Remastered.UnlockerIsland/features/CatherineRedirect.*`、
 > `hook/Hooks.cpp::ResolveCatherineOffsetsFromPatterns`、`Constants.cpp` 末尾四条特征码。
 
 ---
